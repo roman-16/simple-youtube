@@ -1,4 +1,5 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { SignJWT } from "jose";
 
 const API = "https://addons.mozilla.org/api/v5";
 
@@ -20,25 +21,16 @@ export type Screenshot = { caption: string; image: Blob; name: string };
 
 type Preview = { id: number };
 
-const base64url = (value: string | Buffer) =>
-  Buffer.from(value).toString("base64url");
-
 export const token = ({ issuer, secret }: Credentials, now = Date.now()) => {
   const issued = Math.floor(now / 1000);
-  const header = base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const payload = base64url(
-    JSON.stringify({
-      exp: issued + 60,
-      iat: issued,
-      iss: issuer,
-      jti: randomUUID(),
-    }),
-  );
-  const signature = base64url(
-    createHmac("sha256", secret).update(`${header}.${payload}`).digest(),
-  );
 
-  return `${header}.${payload}.${signature}`;
+  return new SignJWT()
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuer(issuer)
+    .setJti(randomUUID())
+    .setIssuedAt(issued)
+    .setExpirationTime(issued + 60)
+    .sign(new TextEncoder().encode(secret));
 };
 
 const translated = (value: string) => ({ [LOCALE]: value });
@@ -72,11 +64,11 @@ export const amo = (
     url: string,
     body?: FormData | Record<string, unknown>,
   ) => {
-    const attempt = () =>
+    const attempt = async () =>
       send(url, {
         body: body instanceof FormData ? body : body && JSON.stringify(body),
         headers: {
-          Authorization: `JWT ${token(credentials)}`,
+          Authorization: `JWT ${await token(credentials)}`,
           ...(body && !(body instanceof FormData)
             ? { "Content-Type": "application/json" }
             : {}),

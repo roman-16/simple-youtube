@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { decodeProtectedHeader, jwtVerify } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { amo, type Listing, token } from "../../../scripts/store/amo";
 
@@ -16,9 +16,6 @@ const LISTING: Listing = {
   support_url: "https://github.com/roman-16/simple-youtube",
   tags: ["youtube"],
 };
-
-const decode = (part: string) =>
-  JSON.parse(Buffer.from(part, "base64url").toString());
 
 const reply = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -39,27 +36,25 @@ const calls = (send: ReturnType<typeof vi.fn<typeof fetch>>) =>
   send.mock.calls.map(([url, init]) => `${init?.method} ${url}`);
 
 describe("token", () => {
-  it("signs a short-lived JWT the way AMO checks it", () => {
-    const [header = "", payload = "", signature] = token(
-      CREDENTIALS,
-      1_700_000_000_000,
-    ).split(".");
+  it("signs a short-lived JWT the way AMO checks it", async () => {
+    const signed = await token(CREDENTIALS, 1_700_000_000_000);
 
-    expect(decode(header)).toEqual({ alg: "HS256", typ: "JWT" });
-    expect(decode(payload)).toMatchObject({
+    expect(decodeProtectedHeader(signed)).toEqual({ alg: "HS256", typ: "JWT" });
+    const { payload } = await jwtVerify(
+      signed,
+      new TextEncoder().encode("secret"),
+      { currentDate: new Date(1_700_000_010_000) },
+    );
+    expect(payload).toMatchObject({
       exp: 1_700_000_060,
       iat: 1_700_000_000,
       iss: "user:1:2",
     });
-    expect(signature).toBe(
-      createHmac("sha256", "secret")
-        .update(`${header}.${payload}`)
-        .digest("base64url"),
-    );
+    expect(payload.jti).toEqual(expect.any(String));
   });
 
-  it("never repeats itself", () => {
-    expect(token(CREDENTIALS)).not.toBe(token(CREDENTIALS));
+  it("never repeats itself", async () => {
+    expect(await token(CREDENTIALS)).not.toBe(await token(CREDENTIALS));
   });
 });
 

@@ -29,6 +29,7 @@
     "@types/react": "^19.3.2",
     "@types/react-dom": "^19.3.0",
     "@wxt-dev/module-react": "^1.2.2",
+    "jose": "^6.2.19",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

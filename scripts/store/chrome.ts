@@ -103,10 +103,13 @@ export const launch = async (): Promise<Chrome> => {
   const pending = new Map<number, (response: Response) => void>();
   socket.addEventListener("message", (event) => {
     const response = JSON.parse(String(event.data)) as Response;
-    if (response.id === undefined) return;
+    if (typeof response.id !== "number") return;
 
-    pending.get(response.id)?.(response);
+    const settle = pending.get(response.id);
+    if (typeof settle !== "function") return;
+
     pending.delete(response.id);
+    settle(response);
   });
 
   const send = <T>(
