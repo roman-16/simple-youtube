@@ -10,14 +10,17 @@ const mount = () => {
     <>
       <Menu
         icon="dots-three"
-        label="Presets"
-        items={[
-          {
-            icon: "arrow-counter-clockwise",
-            label: "Reset to recommended",
-            onSelect: reset,
-          },
-          { icon: "x", label: "Turn everything off", onSelect: clear },
+        label="More"
+        groups={[
+          [],
+          [
+            {
+              icon: "arrow-counter-clockwise",
+              label: "Reset to recommended",
+              onSelect: reset,
+            },
+          ],
+          [{ icon: "x", label: "Turn everything off", onSelect: clear }],
         ]}
       />
       <p>Elsewhere</p>
@@ -27,7 +30,7 @@ const mount = () => {
   return { clear, reset };
 };
 
-const button = () => screen.getByRole("button", { name: "Presets" });
+const button = () => screen.getByRole("button", { name: "More" });
 const items = () => screen.queryAllByRole("menuitem");
 const item = (name: string) => screen.getByRole("menuitem", { name });
 
@@ -50,6 +53,14 @@ describe("Menu", () => {
       "Turn everything off",
     ]);
     expect(document.activeElement).toBe(item("Reset to recommended"));
+  });
+
+  it("divides its groups and skips the empty ones", () => {
+    mount();
+
+    fireEvent.click(button());
+
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
   });
 
   it("opens on the down arrow", () => {

@@ -4,7 +4,10 @@ import type { Options } from "./types";
 function nodeDefault(node: AnyNode): unknown {
   switch (node.kind) {
     case "bool":
+    case "percent":
       return node.default;
+    case "list":
+      return [...node.default];
     case "time":
       return { ...node.default };
     case "section":

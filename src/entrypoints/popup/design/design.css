@@ -135,6 +135,38 @@ svg.icon {
   flex: 1;
 }
 
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.label .count {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.tone-warning {
+  --tone: var(--warning);
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -420,6 +452,23 @@ svg.icon {
   }
 }
 
+.field-with-button {
+  display: flex;
+  gap: 8px;
+}
+
+.field-with-button > .field.small,
+.field-with-button > .button.small {
+  height: 32px;
+}
+
+@media (pointer: coarse) {
+  .field-with-button > .field.small,
+  .field-with-button > .button.small {
+    height: 36px;
+  }
+}
+
 .problem,
 .banner {
   margin: 8px 0;
@@ -428,6 +477,34 @@ svg.icon {
   font-size: 13.5px;
   color: var(--tone, var(--red));
   background: color-mix(in srgb, var(--tone, var(--red)) 10%, transparent);
+}
+
+.problem:has(> .button),
+.banner:has(> .button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  padding-right: 4px;
+}
+
+.problem > :first-child,
+.banner > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.problem > .button,
+.banner > .button {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .problem > .button:hover:not(:disabled),
+  .banner > .button:hover:not(:disabled) {
+    color: inherit;
+    background: color-mix(in srgb, var(--tone, var(--red)) 16%, transparent);
+  }
 }
 
 .menu {
@@ -477,6 +554,13 @@ svg.icon {
 .menu-item:focus {
   outline: none;
   background: var(--surface-2);
+}
+
+.menu-divider {
+  flex: none;
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
 }
 
 @media (hover: hover) {

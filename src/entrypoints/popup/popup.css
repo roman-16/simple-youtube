@@ -71,12 +71,12 @@
   border-top: 0;
 }
 
-.list > li.length {
+.list > li.amount {
   flex-wrap: wrap;
   gap: 0;
 }
 
-.length > label {
+.amount > label {
   display: flex;
   flex: 1;
   align-items: center;
@@ -84,13 +84,31 @@
   min-height: inherit;
 }
 
-.length .field {
+.amount .field {
   text-align: right;
 }
 
-.length .problem {
+.amount .problem {
   flex-basis: 100%;
   margin: 2px 0 8px;
+}
+
+.popup > .banner {
+  margin: 0;
+}
+
+.list > li.block-list {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+
+.block-list .problem {
+  margin: 0;
+}
+
+.block-list .list {
+  padding-left: 12px;
 }
 
 .inactive {

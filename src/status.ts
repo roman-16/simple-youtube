@@ -1,7 +1,9 @@
 import { browser } from "#imports";
 import type { Options } from "@/options/storage";
 
-export type Status = { filtered: boolean; hidden: number; videos: number };
+export type Count = { hidden: number; of?: number };
+
+export type Status = Record<string, Count>;
 
 type Request = { options: Options; type: "sy-status" };
 

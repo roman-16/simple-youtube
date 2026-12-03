@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type AnyNode, schema } from "@/options/schema";
-
-const nodes = (node: AnyNode): AnyNode[] =>
-  node.kind === "section"
-    ? [node, ...Object.values(node.children).flatMap(nodes)]
-    : [node];
+import { features, labelOf } from "@/options/features";
+import { schema } from "@/options/schema";
 
 describe("schema", () => {
   it("is a section enabled by default", () => {
@@ -13,56 +9,60 @@ describe("schema", () => {
     expect(schema.default).toBe(true);
   });
 
-  it("lists every feature", () => {
+  it("lists the groups in the order the popup shows them", () => {
     expect(Object.keys(schema.children)).toEqual([
       "homeFeed",
-      "shortVideos",
+      "watchPage",
+      "searchResults",
+      "videos",
+      "blocked",
       "shorts",
-    ]);
-    expect(Object.keys(schema.children.homeFeed.children)).toEqual([
-      "removePosts",
-      "removeShelves",
-      "removeSuggestionPrompts",
-      "removeTopicChips",
-    ]);
-    expect(Object.keys(schema.children.shortVideos.children)).toEqual([
-      "maxLength",
-      "includeSubscriptions",
-    ]);
-    expect(Object.keys(schema.children.shorts.children)).toEqual([
-      "redirectToVideo",
-      "removeFromFeeds",
-      "removeFromChannelTabs",
-      "removeFromSidebar",
+      "sidebarAndHeader",
     ]);
   });
 
-  it("labels every node", () => {
-    for (const node of nodes(schema)) expect(node.label).not.toBe("");
+  it("labels every node on both devices", () => {
+    for (const { node } of features) {
+      expect(labelOf(node.label, "desktop")).not.toBe("");
+      expect(labelOf(node.label, "phone")).not.toBe("");
+    }
   });
 
-  it("assigns each css flag to at most one node", () => {
-    const flags = nodes(schema)
-      .map((node) => (node.kind === "time" ? undefined : node.css))
-      .filter((css) => css !== undefined);
+  it("names the shorts entry after what each device shows", () => {
+    const { label } = schema.children.shorts.children.removeFromSidebar;
 
-    expect(flags).toEqual([...new Set(flags)]);
+    expect(labelOf(label, "desktop")).toBe("Remove from the sidebar");
+    expect(labelOf(label, "phone")).toBe("Remove from the bottom bar");
   });
 
-  it("caps short videos at one minute by default", () => {
-    const { maxLength } = schema.children.shortVideos.children;
+  it("caps short videos at one minute and watched videos at 90 % by default", () => {
+    const { removeShortVideos, removeWatched } =
+      schema.children.videos.children;
 
-    expect(maxLength.kind).toBe("time");
-    expect(maxLength.default).toEqual({ hours: 0, minutes: 1, seconds: 0 });
+    expect(removeShortVideos.children.maxLength.default).toEqual({
+      hours: 0,
+      minutes: 1,
+      seconds: 0,
+    });
+    expect(removeWatched.children.threshold.default).toBe(90);
   });
 
-  it("keeps subscriptions out of both removals by default", () => {
-    expect(
-      schema.children.shortVideos.children.includeSubscriptions.default,
-    ).toBe(false);
+  it("keeps subscriptions out of both feeds' removals by default", () => {
+    expect(schema.children.videos.children.includeSubscriptions.default).toBe(
+      false,
+    );
     expect(
       schema.children.shorts.children.removeFromFeeds.children
         .includeSubscriptions.default,
     ).toBe(false);
+  });
+
+  it("names the switch a rule waits for", () => {
+    const keys = new Set(features.map(({ key }) => key));
+
+    for (const { node } of features)
+      if (node.kind === "bool" || node.kind === "section")
+        for (const rule of node.hides ?? [])
+          if (rule.with) expect(keys).toContain(rule.with);
   });
 });

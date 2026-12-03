@@ -1,5 +1,7 @@
 import { defineConfig } from "wxt";
 
+export const FIREFOX_ADDON = "roman@lerchster.dev";
+
 export default defineConfig({
   srcDir: "src",
   publicDir: "src/public",
@@ -18,11 +20,12 @@ export default defineConfig({
     },
     browser_specific_settings: {
       gecko: {
-        id: "roman@lerchster.dev",
+        id: FIREFOX_ADDON,
         data_collection_permissions: {
           required: ["none"],
         },
       },
+      gecko_android: {},
     },
   },
   zip: {

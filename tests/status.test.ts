@@ -4,7 +4,10 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import { defaults } from "@/options/defaults";
 import { provideStatus, requestStatus, type Status } from "@/status";
 
-const status: Status = { filtered: true, hidden: 3, videos: 12 };
+const status: Status = {
+  "homeFeed.removeShelves": { hidden: 2 },
+  "videos.removeShortVideos": { hidden: 3, of: 12 },
+};
 
 const REQUEST = { options: defaults, type: "sy-status" };
 

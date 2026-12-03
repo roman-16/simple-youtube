@@ -28,18 +28,24 @@ describe("setupNavigation", () => {
       ["/c/name", "channel"],
       ["/user/name", "channel"],
       ["/Feed/Subscriptions", "subscriptions"],
-      ["/results", "other"],
+      ["/results", "search"],
     ])("marks %s as %s", (pathname, kind) => {
       stubLocation(pathname);
 
-      setupNavigation(() => undefined);
+      setupNavigation(
+        () => undefined,
+        () => {},
+      );
 
       expect(path()).toBe(kind);
     });
 
     it("re-reads the location on every update", () => {
       stubLocation("/");
-      const navigation = setupNavigation(() => undefined);
+      const navigation = setupNavigation(
+        () => undefined,
+        () => {},
+      );
 
       stubLocation("/watch");
       navigation.update();
@@ -52,7 +58,10 @@ describe("setupNavigation", () => {
     it("rewrites a shorts url to the watch page", () => {
       const replace = stubLocation("/shorts/abc123");
 
-      setupNavigation(() => options());
+      setupNavigation(
+        () => options(),
+        () => {},
+      );
 
       expect(replace).toHaveBeenCalledWith("/watch?v=abc123");
     });
@@ -60,7 +69,10 @@ describe("setupNavigation", () => {
     it("redirects only once", () => {
       const replace = stubLocation("/shorts/abc123");
 
-      setupNavigation(() => options()).update();
+      setupNavigation(
+        () => options(),
+        () => {},
+      ).update();
 
       expect(replace).toHaveBeenCalledTimes(1);
     });
@@ -68,7 +80,10 @@ describe("setupNavigation", () => {
     it("does nothing before the options are loaded", () => {
       const replace = stubLocation("/shorts/abc123");
 
-      setupNavigation(() => undefined);
+      setupNavigation(
+        () => undefined,
+        () => {},
+      );
 
       expect(replace).not.toHaveBeenCalled();
     });
@@ -80,27 +95,39 @@ describe("setupNavigation", () => {
     ])("does nothing when %s", (_, patch: DeepPartial<Options>) => {
       const replace = stubLocation("/shorts/abc123");
 
-      setupNavigation(() => options(patch));
+      setupNavigation(
+        () => options(patch),
+        () => {},
+      );
 
       expect(replace).not.toHaveBeenCalled();
     });
 
-    it.each(["/shorts", "/shorts/", "/shortsy/abc", "/watch", "/"])(
-      "does nothing on %s",
-      (pathname) => {
-        const replace = stubLocation(pathname);
+    it.each([
+      "/shorts",
+      "/shorts/",
+      "/shortsy/abc",
+      "/watch",
+      "/feed/subscriptions",
+    ])("does nothing on %s", (pathname) => {
+      const replace = stubLocation(pathname);
 
-        setupNavigation(() => options());
+      setupNavigation(
+        () => options(),
+        () => {},
+      );
 
-        expect(replace).not.toHaveBeenCalled();
-      },
-    );
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 
   describe("navigation events", () => {
     it.each(["yt-navigate-finish", "popstate"])("updates on %s", (type) => {
       stubLocation("/");
-      setupNavigation(() => undefined);
+      setupNavigation(
+        () => undefined,
+        () => {},
+      );
 
       stubLocation("/@handle");
       window.dispatchEvent(new Event(type));

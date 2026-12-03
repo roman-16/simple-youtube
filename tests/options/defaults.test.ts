@@ -8,16 +8,36 @@ describe("defaults", () => {
       enabled: true,
       homeFeed: {
         enabled: true,
+        openSubscriptions: false,
         removePosts: true,
         removeShelves: true,
         removeSuggestionPrompts: true,
         removeTopicChips: true,
       },
-      shortVideos: {
+      watchPage: {
+        enabled: true,
+        removeComments: false,
+        removeEndScreens: false,
+        removeLiveChat: false,
+        removeMerch: true,
+        removeRecommendations: false,
+      },
+      searchResults: { enabled: true, removeShelves: true },
+      videos: {
         enabled: true,
         includeSubscriptions: false,
-        maxLength: { hours: 0, minutes: 1, seconds: 0 },
+        removeLive: false,
+        removeMembersOnly: false,
+        removeMixes: false,
+        removeShortVideos: {
+          enabled: true,
+          maxLength: { hours: 0, minutes: 1, seconds: 0 },
+        },
+        removeUpcoming: false,
+        removeViewCounts: false,
+        removeWatched: { enabled: false, threshold: 90 },
       },
+      blocked: { channels: [], enabled: true, words: [] },
       shorts: {
         enabled: true,
         redirectToVideo: true,
@@ -25,12 +45,25 @@ describe("defaults", () => {
         removeFromFeeds: { enabled: true, includeSubscriptions: false },
         removeFromSidebar: true,
       },
+      sidebarAndHeader: {
+        enabled: true,
+        removeCreate: false,
+        removeExplore: true,
+        removeMoreFromYouTube: true,
+        removeNotifications: false,
+        removeVoiceSearch: false,
+      },
     });
   });
 
-  it("clones time values so the schema stays pristine", () => {
-    expect(defaults.shortVideos.maxLength).not.toBe(
-      schema.children.shortVideos.children.maxLength.default,
+  it("clones values so the schema stays pristine", () => {
+    const { children } = schema.children.videos;
+
+    expect(defaults.videos.removeShortVideos.maxLength).not.toBe(
+      children.removeShortVideos.children.maxLength.default,
+    );
+    expect(defaults.blocked.channels).not.toBe(
+      schema.children.blocked.children.channels.default,
     );
   });
 });

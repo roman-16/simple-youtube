@@ -106,6 +106,32 @@ jobs:
           jwt-issuer: ${{ secrets.FIREFOX_API_KEY }}
           jwt-secret: ${{ secrets.FIREFOX_API_SECRET }}
 
+  publish-firefox-listing:
+    needs: [prepare, publish-firefox]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Make the listing
+        run: bun run store
+      - name: Upload the listing
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-listing
+          path: .output/store/
+          if-no-files-found: error
+      - name: Publish the listing
+        env:
+          FIREFOX_API_KEY: ${{ secrets.FIREFOX_API_KEY }}
+          FIREFOX_API_SECRET: ${{ secrets.FIREFOX_API_SECRET }}
+        run: bun run store:publish
+
   github-release:
     needs: [prepare, build]
     runs-on: ubuntu-latest

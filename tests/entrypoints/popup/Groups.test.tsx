@@ -1,14 +1,31 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Groups } from "@/entrypoints/popup/Groups";
 import { defaults } from "@/options/defaults";
+import type { Device } from "@/options/features";
 import { type DeepPartial, deepMerge } from "@/options/merge";
 import type { Options } from "@/options/storage";
+import type { Status } from "@/status";
 
-const mount = async (patch: DeepPartial<Options> = {}) => {
-  const update = vi.fn();
-  render(<Groups options={deepMerge(defaults, patch)} update={update} />);
-  await screen.findByText("Open YouTube to see what is hidden");
+const mount = (
+  patch: DeepPartial<Options> = {},
+  {
+    device = "desktop",
+    disabled,
+    status = {},
+  }: { device?: Device; disabled?: boolean; status?: Status } = {},
+) => {
+  const options = deepMerge(defaults, patch);
+  const update = vi.fn(() => Promise.resolve());
+  render(
+    <Groups
+      device={device}
+      disabled={disabled ?? !options.enabled}
+      options={options}
+      status={status}
+      update={update}
+    />,
+  );
 
   return update;
 };
@@ -22,33 +39,43 @@ const toggle = (label: string) => fireEvent.click(screen.getByLabelText(label));
 
 const box = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 
+const GROUPS = [
+  "Home feed",
+  "Watch page",
+  "Search results",
+  "Videos",
+  "Blocked",
+  "Shorts",
+  "Sidebar and header",
+];
+
 describe("Groups", () => {
   describe("opening", () => {
-    it("starts with every group closed", async () => {
-      await mount();
+    it("starts with every group closed", () => {
+      mount();
 
-      for (const label of ["Home feed", "Short videos", "Shorts"])
+      for (const label of GROUPS)
         expect(name(label).getAttribute("aria-expanded")).toBe("false");
       expect(screen.queryByLabelText("Remove posts")).toBeNull();
     });
 
-    it("shows a group's rows after a click on its name", async () => {
-      await mount();
+    it("shows a group's rows after a click on its name", () => {
+      mount();
 
-      open("Shorts");
+      open("Watch page");
 
       for (const label of [
-        "Redirect to the video page",
-        "Remove from feeds",
-        "Include subscriptions",
-        "Remove from the channel tabs",
-        "Remove from the sidebar",
+        "Remove comments",
+        "Remove recommendations",
+        "Remove end screens",
+        "Remove merch shelves",
+        "Remove live chat",
       ])
         expect(screen.getByLabelText(label)).toBeDefined();
     });
 
-    it("keeps one group open at a time", async () => {
-      await mount();
+    it("keeps one group open at a time", () => {
+      mount();
       open("Home feed");
 
       open("Shorts");
@@ -58,8 +85,8 @@ describe("Groups", () => {
       expect(screen.getByLabelText("Remove from the sidebar")).toBeDefined();
     });
 
-    it("closes the open group on a click on its name", async () => {
-      await mount();
+    it("closes the open group on a click on its name", () => {
+      mount();
       open("Home feed");
 
       open("Home feed");
@@ -69,113 +96,204 @@ describe("Groups", () => {
   });
 
   describe("summaries", () => {
-    it("counts the switches that are on", async () => {
-      await mount();
+    it("counts the switches that are on", () => {
+      mount();
 
-      expect(name("Home feed").textContent).toBe("Home feed 4 of 4 on");
-      expect(name("Shorts").textContent).toBe("Shorts 3 of 4 on");
-    });
-
-    it("follows the switches", async () => {
-      await mount({ homeFeed: { removePosts: false, removeShelves: false } });
-
-      expect(name("Home feed").textContent).toBe("Home feed 2 of 4 on");
-    });
-
-    it("counts a row with rows of its own once", async () => {
-      await mount({
-        shorts: { removeFromFeeds: { includeSubscriptions: true } },
-      });
-
-      expect(name("Shorts").textContent).toBe("Shorts 3 of 4 on");
-    });
-
-    it("gives short videos the page's status", async () => {
-      await mount();
-
-      expect(name("Short videos").textContent).toBe(
-        "Short videos Open YouTube to see what is hidden",
+      expect(name("Home feed").textContent).toBe("Home feed 4 of 5 on");
+      expect(name("Watch page").textContent).toBe("Watch page 1 of 5 on");
+      expect(name("Search results").textContent).toBe(
+        "Search results 1 of 1 on",
       );
+      expect(name("Videos").textContent).toBe("Videos 1 of 8 on");
+      expect(name("Shorts").textContent).toBe("Shorts 3 of 4 on");
+      expect(name("Sidebar and header").textContent).toBe(
+        "Sidebar and header 2 of 5 on",
+      );
+    });
+
+    it("follows the switches", () => {
+      mount({ homeFeed: { removePosts: false, removeShelves: false } });
+
+      expect(name("Home feed").textContent).toBe("Home feed 2 of 5 on");
+    });
+
+    it("counts a row with rows of its own once", () => {
+      mount({ shorts: { removeFromFeeds: { includeSubscriptions: true } } });
+
+      expect(name("Shorts").textContent).toBe("Shorts 3 of 4 on");
+    });
+
+    it.each<[DeepPartial<Options>, string]>([
+      [{}, "Blocked Nothing blocked"],
+      [{ blocked: { channels: ["A"] } }, "Blocked 1 channel"],
+      [
+        { blocked: { channels: ["A", "B"], words: ["c"] } },
+        "Blocked 2 channels, 1 word",
+      ],
+      [{ blocked: { words: ["c", "d", "e"] } }, "Blocked 3 words"],
+    ])("sums up the block lists", (patch, summary) => {
+      mount(patch);
+
+      expect(name("Blocked").textContent).toBe(summary);
+    });
+  });
+
+  describe("what is hidden on this page", () => {
+    const status: Status = {
+      "homeFeed.removePosts": { hidden: 2 },
+      "homeFeed.removeTopicChips": { hidden: 1 },
+      "blocked.channels": { hidden: 3 },
+      "videos.removeShortVideos": { hidden: 7, of: 21 },
+    };
+
+    it("says it under each switch", () => {
+      mount({}, { status });
+      open("Home feed");
+
+      expect(screen.getByText("2 hidden on this page")).toBeDefined();
+      expect(screen.getByText("Hidden on this page")).toBeDefined();
+      expect(
+        screen.getByLabelText("Remove posts").getAttribute("aria-describedby"),
+      ).toBeTruthy();
+    });
+
+    it("counts the short videos against all videos", () => {
+      mount({}, { status });
+      open("Videos");
+
+      expect(
+        screen.getByText("7 of 21 videos hidden on this page"),
+      ).toBeDefined();
+    });
+
+    it("says it under a block list", () => {
+      mount({ blocked: { channels: ["A"] } }, { status });
+      open("Blocked");
+
+      expect(screen.getByText("3 hidden on this page")).toBeDefined();
+    });
+
+    it("says nothing for a switch that is off", () => {
+      mount({ homeFeed: { removePosts: false } }, { status });
+      open("Home feed");
+
+      expect(screen.queryByText("2 hidden on this page")).toBeNull();
+    });
+
+    it("says nothing while the groups are locked", () => {
+      mount({}, { disabled: true, status });
+      open("Home feed");
+
+      expect(screen.queryByText("2 hidden on this page")).toBeNull();
     });
   });
 
   describe("changes", () => {
-    it("reports a toggled group", async () => {
-      const update = await mount();
+    it("reports a toggled group", () => {
+      const update = mount();
 
       toggle("Shorts");
 
       expect(update).toHaveBeenCalledWith({ shorts: { enabled: false } });
     });
 
-    it("reports a toggled row", async () => {
-      const update = await mount();
+    it("reports a toggled row", () => {
+      const update = mount();
       open("Home feed");
 
-      toggle("Remove shelves");
+      toggle("Open Subscriptions instead");
 
       expect(update).toHaveBeenCalledWith({
-        homeFeed: { removeShelves: false },
+        homeFeed: { openSubscriptions: true },
       });
     });
 
-    it("reports a row with rows of its own", async () => {
-      const update = await mount();
-      open("Shorts");
+    it("reports a row with rows of its own", () => {
+      const update = mount();
+      open("Videos");
 
-      toggle("Remove from feeds");
+      toggle("Remove watched videos");
 
       expect(update).toHaveBeenCalledWith({
-        shorts: { removeFromFeeds: { enabled: false } },
+        videos: { removeWatched: { enabled: true } },
       });
     });
 
-    it("reports a nested row", async () => {
-      const update = await mount();
-      open("Shorts");
+    it("keeps the two subscription rows apart", () => {
+      const update = mount();
+      open("Videos");
 
       toggle("Include subscriptions");
 
       expect(update).toHaveBeenCalledWith({
-        shorts: { removeFromFeeds: { includeSubscriptions: true } },
+        videos: { includeSubscriptions: true },
       });
     });
 
-    it("keeps the two subscription rows apart", async () => {
-      const update = await mount();
-      open("Short videos");
-
-      toggle("Include subscriptions");
-
-      expect(update).toHaveBeenCalledWith({
-        shortVideos: { includeSubscriptions: true },
-      });
-    });
-
-    it("reports a new maximum length", async () => {
-      const update = await mount();
-      open("Short videos");
+    it("reports a new maximum length", () => {
+      const update = mount();
+      open("Videos");
 
       fireEvent.change(box("Maximum length"), { target: { value: "5:00" } });
 
       expect(update).toHaveBeenCalledWith({
-        shortVideos: { maxLength: { hours: 0, minutes: 5, seconds: 0 } },
+        videos: {
+          removeShortVideos: {
+            maxLength: { hours: 0, minutes: 5, seconds: 0 },
+          },
+        },
       });
     });
 
-    it("shows the configured maximum length", async () => {
-      await mount({
-        shortVideos: { maxLength: { hours: 1, minutes: 2, seconds: 3 } },
+    it("reports a new threshold", () => {
+      const update = mount({ videos: { removeWatched: { enabled: true } } });
+      open("Videos");
+
+      fireEvent.change(box("At least"), { target: { value: "75" } });
+
+      expect(update).toHaveBeenCalledWith({
+        videos: { removeWatched: { threshold: 75 } },
       });
-      open("Short videos");
+    });
+
+    it("shows the configured numbers", () => {
+      mount({
+        videos: {
+          removeShortVideos: {
+            maxLength: { hours: 1, minutes: 2, seconds: 3 },
+          },
+          removeWatched: { threshold: 80 },
+        },
+      });
+      open("Videos");
 
       expect(box("Maximum length").value).toBe("1:02:03");
+      expect(box("At least").value).toBe("80\u00a0%");
+    });
+
+    it("reports a blocked channel", () => {
+      const update = mount({ blocked: { channels: ["MrBeast"] } });
+      open("Blocked");
+
+      fireEvent.change(box("Channels"), {
+        target: { value: "Linus Tech Tips" },
+      });
+      fireEvent.click(
+        within(box("Channels").closest("form") as HTMLElement).getByRole(
+          "button",
+          { name: "Add" },
+        ),
+      );
+
+      expect(update).toHaveBeenCalledWith({
+        blocked: { channels: ["MrBeast", "Linus Tech Tips"] },
+      });
     });
   });
 
   describe("switched off", () => {
-    it("keeps the rows of a group that is off, locked", async () => {
-      await mount({ shorts: { enabled: false } });
+    it("keeps the rows of a group that is off, locked", () => {
+      mount({ shorts: { enabled: false } });
       open("Shorts");
 
       expect(box("Shorts").disabled).toBe(false);
@@ -189,29 +307,57 @@ describe("Groups", () => {
         expect(box(label).disabled).toBe(true);
     });
 
-    it("locks the maximum length with its group", async () => {
-      await mount({ shortVideos: { enabled: false } });
-      open("Short videos");
+    it("locks the numbers with their switches", () => {
+      mount({ videos: { removeShortVideos: { enabled: false } } });
+      open("Videos");
 
       expect(box("Maximum length").disabled).toBe(true);
+      expect(box("At least").disabled).toBe(true);
     });
 
-    it("locks only the rows under a row that is off", async () => {
-      await mount({ shorts: { removeFromFeeds: { enabled: false } } });
-      open("Shorts");
+    it("locks the block lists with their group", () => {
+      mount({ blocked: { enabled: false } });
+      open("Blocked");
 
-      expect(box("Include subscriptions").disabled).toBe(true);
-      expect(box("Remove from feeds").disabled).toBe(false);
-      expect(box("Remove from the sidebar").disabled).toBe(false);
+      expect(box("Channels").disabled).toBe(true);
     });
 
-    it("locks every switch while the extension is off", async () => {
-      await mount({ enabled: false });
+    it("locks every switch while the extension is off", () => {
+      mount({ enabled: false });
       open("Home feed");
 
-      for (const label of ["Home feed", "Short videos", "Shorts"])
-        expect(box(label).disabled).toBe(true);
+      for (const label of GROUPS) expect(box(label).disabled).toBe(true);
       expect(box("Remove posts").disabled).toBe(true);
+    });
+  });
+
+  describe("on a phone", () => {
+    it("leaves out the groups and switches the phone has nothing for", () => {
+      mount({}, { device: "phone" });
+
+      expect(
+        screen.queryByRole("button", { name: /^Sidebar and header / }),
+      ).toBeNull();
+      expect(name("Watch page").textContent).toBe("Watch page 0 of 2 on");
+      expect(
+        screen.queryByRole("button", { name: /^Search results / }),
+      ).toBeNull();
+    });
+
+    it("lists only the switches that act there", () => {
+      mount({}, { device: "phone" });
+      open("Watch page");
+
+      expect(screen.getByLabelText("Remove comments")).toBeDefined();
+      expect(screen.queryByLabelText("Remove end screens")).toBeNull();
+    });
+
+    it("names the shorts entry after the bottom bar", () => {
+      mount({}, { device: "phone" });
+      open("Shorts");
+
+      expect(screen.getByLabelText("Remove from the bottom bar")).toBeDefined();
+      expect(screen.queryByLabelText("Remove from the sidebar")).toBeNull();
     });
   });
 });

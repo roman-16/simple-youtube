@@ -1,6 +1,6 @@
 {
   "name": "simple-youtube",
-  "description": "Simple YouTube is a lightweight extension that simplifies your YouTube experience by removing unnecessary clutter.",
+  "description": "Declutter YouTube: hide Shorts, short and watched videos, comments, recommendations and more, each with a switch of its own.",
   "private": true,
   "version": "3.3.0",
   "type": "module",
@@ -8,6 +8,8 @@
     "build": "wxt build && wxt build -b firefox",
     "dev": "wxt",
     "postinstall": "wxt prepare",
+    "store": "wxt build && bun scripts/store/build.ts",
+    "store:publish": "bun scripts/store/publish.ts",
     "test": "bun --bun vitest run",
     "test:watch": "bun --bun vitest",
     "typecheck": "wxt prepare && tsc --noEmit",

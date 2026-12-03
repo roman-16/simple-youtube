@@ -2,6 +2,7 @@ import arrowCounterClockwise from "@phosphor-icons/core/regular/arrow-counter-cl
 import caretRight from "@phosphor-icons/core/regular/caret-right.svg?raw";
 import checks from "@phosphor-icons/core/regular/checks.svg?raw";
 import dotsThree from "@phosphor-icons/core/regular/dots-three.svg?raw";
+import pause from "@phosphor-icons/core/regular/pause.svg?raw";
 import x from "@phosphor-icons/core/regular/x.svg?raw";
 
 const ICONS = {
@@ -9,6 +10,7 @@ const ICONS = {
   "caret-right": caretRight,
   checks,
   "dots-three": dotsThree,
+  pause,
   x,
 };
 

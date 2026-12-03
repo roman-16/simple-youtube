@@ -4,13 +4,10 @@ import type { TimeValue } from "@/options/schema";
 import type { Options } from "@/options/storage";
 
 describe("Options", () => {
-  it("infers booleans for toggles", () => {
+  it("infers booleans for switches", () => {
     expectTypeOf<Options["enabled"]>().toEqualTypeOf<boolean>();
     expectTypeOf<
       Options["homeFeed"]["removeShelves"]
-    >().toEqualTypeOf<boolean>();
-    expectTypeOf<
-      Options["shorts"]["redirectToVideo"]
     >().toEqualTypeOf<boolean>();
     expectTypeOf<
       Options["shorts"]["removeFromFeeds"]["includeSubscriptions"]
@@ -19,16 +16,27 @@ describe("Options", () => {
 
   it("infers a time value for lengths", () => {
     expectTypeOf<
-      Options["shortVideos"]["maxLength"]
+      Options["videos"]["removeShortVideos"]["maxLength"]
     >().toEqualTypeOf<TimeValue>();
+  });
+
+  it("infers a number for shares", () => {
+    expectTypeOf<
+      Options["videos"]["removeWatched"]["threshold"]
+    >().toEqualTypeOf<number>();
+  });
+
+  it("infers lists of words", () => {
+    expectTypeOf<Options["blocked"]["channels"]>().toEqualTypeOf<string[]>();
   });
 
   it("gives every section an enabled flag", () => {
     expectTypeOf<Options>().toExtend<{
+      blocked: { enabled: boolean };
       enabled: boolean;
       homeFeed: { enabled: boolean };
-      shortVideos: { enabled: boolean };
       shorts: { enabled: boolean; removeFromFeeds: { enabled: boolean } };
+      videos: { enabled: boolean; removeWatched: { enabled: boolean } };
     }>();
   });
 

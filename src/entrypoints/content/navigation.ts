@@ -1,21 +1,8 @@
+import { isOn } from "@/options/features";
 import type { Options } from "@/options/storage";
+import { PAGE, pageOf } from "./page";
 
-const pathKind = (pathname: string): string => {
-  const path = pathname.toLowerCase();
-
-  if (path === "/") return "home";
-  if (path.startsWith("/feed/subscriptions")) return "subscriptions";
-  if (path.startsWith("/watch")) return "watch";
-  if (
-    path.startsWith("/@") ||
-    path.startsWith("/channel") ||
-    path.startsWith("/c/") ||
-    path.startsWith("/user")
-  )
-    return "channel";
-
-  return "other";
-};
+const NAVIGATED = ["popstate", "state-navigateend", "yt-navigate-finish"];
 
 const shortsId = (pathname: string): string | undefined => {
   const [, kind, id] = pathname.split("/");
@@ -23,31 +10,44 @@ const shortsId = (pathname: string): string | undefined => {
   return kind?.toLowerCase() === "shorts" ? id : undefined;
 };
 
-export const setupNavigation = (getOptions: () => Options | undefined) => {
+const destination = (
+  options: Options,
+  pathname: string,
+): string | undefined => {
+  const id = shortsId(pathname);
+  if (id && isOn(options, ["shorts", "redirectToVideo"]))
+    return `/watch?v=${id}`;
+
+  if (pathname === "/" && isOn(options, ["homeFeed", "openSubscriptions"]))
+    return "/feed/subscriptions";
+
+  return undefined;
+};
+
+export const setupNavigation = (
+  getOptions: () => Options | undefined,
+  onNavigate: () => void,
+) => {
   let redirected = false;
 
   const update = () => {
     const { pathname } = window.location;
-    document.documentElement.setAttribute("data-sy-path", pathKind(pathname));
+    document.documentElement.setAttribute(PAGE, pageOf(pathname));
 
     const options = getOptions();
-    if (
-      !options?.enabled ||
-      !options.shorts.enabled ||
-      !options.shorts.redirectToVideo
-    )
-      return;
+    const target = options && destination(options, pathname);
 
-    const id = shortsId(pathname);
-
-    if (id && !redirected) {
+    if (target && !redirected) {
       redirected = true;
-      window.location.replace(`/watch?v=${id}`);
+      window.location.replace(target);
     }
   };
 
-  window.addEventListener("yt-navigate-finish", update);
-  window.addEventListener("popstate", update);
+  for (const event of NAVIGATED)
+    window.addEventListener(event, () => {
+      update();
+      onNavigate();
+    });
   update();
 
   return { update };

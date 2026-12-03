@@ -5,8 +5,28 @@ import type { Options } from "./types";
 
 const KEY = "options";
 
-const read = (stored: unknown): Options =>
-  deepMerge(defaults, (stored ?? {}) as DeepPartial<Options>);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const conform = (shape: unknown, stored: unknown): unknown => {
+  if (isRecord(shape))
+    return Object.fromEntries(
+      Object.entries(shape).map(([key, value]) => [
+        key,
+        conform(value, isRecord(stored) ? stored[key] : undefined),
+      ]),
+    );
+
+  if (Array.isArray(shape))
+    return Array.isArray(stored) &&
+      stored.every((item) => typeof item === "string")
+      ? stored
+      : shape;
+
+  return typeof stored === typeof shape ? stored : shape;
+};
+
+const read = (stored: unknown): Options => conform(defaults, stored) as Options;
 
 export const optionsStorage = {
   getAll: async (): Promise<Options> => {

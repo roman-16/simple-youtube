@@ -40,6 +40,23 @@ describe("Switch", () => {
     expect(screen.queryByText("Enabled")).toBeNull();
   });
 
+  it("shows a caption that describes it without naming it", () => {
+    render(
+      <Switch
+        label="Remove posts"
+        caption="2 hidden on this page"
+        checked
+        onCheckedChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Remove posts")).toBe(checkbox());
+    expect(
+      document.getElementById(checkbox().getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toBe("2 hidden on this page");
+  });
+
   it("cannot be operated while disabled", () => {
     render(
       <Switch

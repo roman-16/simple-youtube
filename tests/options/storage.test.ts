@@ -12,7 +12,7 @@ describe("optionsStorage", () => {
       expect(await optionsStorage.getAll()).toEqual(defaults);
     });
 
-    it("merges stored values over the defaults", async () => {
+    it("reads stored values over the defaults", async () => {
       await fakeBrowser.storage.sync.set({
         options: { shorts: { redirectToVideo: false } },
       });
@@ -29,6 +29,28 @@ describe("optionsStorage", () => {
 
       expect(await optionsStorage.getAll()).toEqual(defaults);
     });
+
+    it("reads exactly the schema's shape", async () => {
+      await fakeBrowser.storage.sync.set({
+        options: {
+          gone: { enabled: false },
+          homeFeed: { removePosts: "yes", unknown: true },
+        },
+      });
+
+      expect(await optionsStorage.getAll()).toEqual(defaults);
+    });
+
+    it("reads the block lists", async () => {
+      await fakeBrowser.storage.sync.set({
+        options: { blocked: { channels: ["MrBeast"], words: [3] } },
+      });
+
+      const { blocked } = await optionsStorage.getAll();
+
+      expect(blocked.channels).toEqual(["MrBeast"]);
+      expect(blocked.words).toEqual([]);
+    });
   });
 
   describe("set", () => {
@@ -40,21 +62,48 @@ describe("optionsStorage", () => {
 
     it("accumulates successive patches", async () => {
       await optionsStorage.set({ homeFeed: { removeShelves: false } });
-      await optionsStorage.set({ shortVideos: { maxLength: { minutes: 5 } } });
+      await optionsStorage.set({
+        videos: { removeShortVideos: { maxLength: { minutes: 5 } } },
+      });
 
       const options = await optionsStorage.getAll();
 
       expect(options.homeFeed.removeShelves).toBe(false);
-      expect(options.shortVideos.maxLength).toEqual({
+      expect(options.videos.removeShortVideos.maxLength).toEqual({
         hours: 0,
         minutes: 5,
         seconds: 0,
       });
     });
+
+    it("replaces a list whole", async () => {
+      await optionsStorage.set({ blocked: { words: ["cat", "dog"] } });
+      await optionsStorage.set({ blocked: { words: ["dog"] } });
+
+      expect((await optionsStorage.getAll()).blocked.words).toEqual(["dog"]);
+    });
+
+    it("drops what the schema no longer holds", async () => {
+      await fakeBrowser.storage.sync.set({ options: { gone: true } });
+
+      await optionsStorage.set({ enabled: false });
+
+      expect(await stored()).not.toHaveProperty("gone");
+    });
+
+    it("passes a full storage on", async () => {
+      vi.spyOn(fakeBrowser.storage.sync, "set").mockRejectedValue(
+        new Error("QUOTA_BYTES_PER_ITEM quota exceeded"),
+      );
+
+      await expect(
+        optionsStorage.set({ blocked: { words: ["cat"] } }),
+      ).rejects.toThrow("QUOTA_BYTES_PER_ITEM");
+    });
   });
 
   describe("watch", () => {
-    it("reports the merged options on every sync write", async () => {
+    it("reports the options on every sync write", async () => {
       const listener = vi.fn();
       optionsStorage.watch(listener);
 
@@ -87,8 +136,8 @@ describe("optionsStorage", () => {
     it("stops reporting once disposed", async () => {
       const listener = vi.fn();
       const dispose = optionsStorage.watch(listener);
-
       dispose();
+
       await optionsStorage.set({ enabled: false });
 
       expect(listener).not.toHaveBeenCalled();

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../icons";
 
-type MenuItem = { icon: IconName; label: string; onSelect: () => void };
+export type MenuItem = { icon: IconName; label: string; onSelect: () => void };
 
-type MenuProps = { icon: IconName; items: MenuItem[]; label: string };
+type MenuProps = { groups: MenuItem[][]; icon: IconName; label: string };
 
 const STEPS: Record<string, (index: number, count: number) => number> = {
   ArrowDown: (index, count) => (index + 1) % count,
@@ -15,7 +15,7 @@ const STEPS: Record<string, (index: number, count: number) => number> = {
 const entries = (menu: HTMLElement | null) =>
   Array.from(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
 
-export const Menu = ({ icon, items, label }: MenuProps) => {
+export const Menu = ({ groups, icon, label }: MenuProps) => {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -92,22 +92,36 @@ export const Menu = ({ icon, items, label }: MenuProps) => {
           aria-label={label}
           onKeyDown={navigate}
         >
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              className="menu-item"
-              role="menuitem"
-              tabIndex={-1}
-              onClick={() => {
-                close();
-                item.onSelect();
-              }}
-            >
-              <Icon name={item.icon} />
-              <span className="menu-label">{item.label}</span>
-            </button>
-          ))}
+          {groups
+            .filter((items) => items.length > 0)
+            .flatMap((items, index) => [
+              ...(index > 0
+                ? [
+                    // biome-ignore lint/a11y/useSemanticElements: the design system's menu divider is a div with the separator role
+                    <div
+                      key={`divider-${items[0]?.label}`}
+                      className="menu-divider"
+                      role="separator"
+                    />,
+                  ]
+                : []),
+              ...items.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  className="menu-item"
+                  role="menuitem"
+                  tabIndex={-1}
+                  onClick={() => {
+                    close();
+                    item.onSelect();
+                  }}
+                >
+                  <Icon name={item.icon} />
+                  <span className="menu-label">{item.label}</span>
+                </button>
+              )),
+            ])}
         </div>
       )}
     </>

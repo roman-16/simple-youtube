@@ -1,18 +1,21 @@
 import { useState } from "react";
+import { type Device, labelOf, reaches } from "@/options/features";
 import type { DeepPartial } from "@/options/merge";
-import {
-  type AnyNode,
-  type SectionNode,
-  schema,
-  type TimeValue,
-} from "@/options/schema";
+import { type AnyNode, type SectionNode, schema } from "@/options/schema";
 import type { Options } from "@/options/storage";
-import { DurationField, Group, Switch } from "./components";
-import { Status } from "./Status";
-
-type Update = (patch: DeepPartial<Options>) => void;
+import type { Status } from "@/status";
+import {
+  formatDuration,
+  formatPercent,
+  parseDuration,
+  parsePercent,
+} from "./amounts";
+import { AmountField, BlockList, Group, Switch } from "./components";
+import type { Update } from "./useOptions";
 
 type Section = { enabled: boolean } & Record<string, unknown>;
+
+type Context = { device: Device; status: Status; update: Update };
 
 const nest = (path: string[], value: unknown) =>
   path.reduceRight<unknown>(
@@ -20,17 +23,49 @@ const nest = (path: string[], value: unknown) =>
     value,
   ) as DeepPartial<Options>;
 
-const count = (node: SectionNode, section: Section) => {
-  const switches = Object.entries(node.children).filter(
-    ([, child]) => child.kind !== "time",
-  );
-  const on = switches.filter(([key, child]) =>
-    child.kind === "section"
-      ? (section[key] as Section).enabled
-      : section[key] === true,
+const shown = (node: SectionNode, device: Device) =>
+  Object.entries(node.children).filter(([, child]) => reaches(child, device));
+
+const isSwitch = (node: AnyNode) =>
+  node.kind === "bool" || node.kind === "section";
+
+const switchedOn = (node: AnyNode, value: unknown) =>
+  node.kind === "section" ? (value as Section).enabled : value === true;
+
+const plural = (count: number, [one, many]: readonly [string, string]) =>
+  `${count} ${count === 1 ? one : many}`;
+
+const summary = (node: SectionNode, section: Section, device: Device) => {
+  const children = shown(node, device);
+  const lists = children.flatMap(([key, child]) =>
+    child.kind === "list"
+      ? [{ entries: (section[key] as string[]).length, noun: child.noun }]
+      : [],
   );
 
+  if (lists.length > 0) {
+    const filled = lists.filter(({ entries }) => entries > 0);
+
+    return filled.length > 0
+      ? filled.map(({ entries, noun }) => plural(entries, noun)).join(", ")
+      : (node.empty ?? "");
+  }
+
+  const switches = children.filter(([, child]) => isSwitch(child));
+  const on = switches.filter(([key, child]) => switchedOn(child, section[key]));
+
   return `${on.length} of ${switches.length} on`;
+};
+
+const caption = (node: AnyNode, key: string, status: Status) => {
+  const count = status[key];
+  if (!count || count.hidden === 0) return undefined;
+  if (count.of !== undefined)
+    return `${count.hidden} of ${count.of} videos hidden on this page`;
+  if ((node.kind === "bool" || node.kind === "section") && node.single)
+    return "Hidden on this page";
+
+  return `${count.hidden} hidden on this page`;
 };
 
 const rows = (
@@ -38,11 +73,11 @@ const rows = (
   section: Section,
   path: string[],
   active: boolean,
-  update: Update,
+  context: Context,
   nested = false,
 ): React.ReactNode[] =>
-  Object.entries(node.children).flatMap(([key, child]) =>
-    row(child, section[key], [...path, key], active, update, nested),
+  shown(node, context.device).flatMap(([key, child]) =>
+    row(child, section[key], [...path, key], active, context, nested),
   );
 
 const row = (
@@ -50,83 +85,110 @@ const row = (
   value: unknown,
   path: string[],
   active: boolean,
-  update: Update,
+  context: Context,
   nested: boolean,
 ): React.ReactNode[] => {
+  const { device, status, update } = context;
   const id = path.join(".");
   const indent = nested ? "nested" : undefined;
+  const label = labelOf(node.label, device);
 
-  if (node.kind === "time")
+  if (node.kind === "time" || node.kind === "percent")
     return [
-      <li key={id} className={indent ? `length ${indent}` : "length"}>
-        <DurationField
-          label={node.label}
-          disabled={!active}
-          value={value as TimeValue}
-          onChange={(length) => update(nest(path, length))}
-        />
+      <li key={id} className={indent ? `amount ${indent}` : "amount"}>
+        {node.kind === "time" ? (
+          <AmountField
+            label={label}
+            disabled={!active}
+            format={formatDuration}
+            parse={parseDuration}
+            problem="Use minutes:seconds, like 1:30"
+            value={value as Options["videos"]["removeShortVideos"]["maxLength"]}
+            onChange={(length) => update(nest(path, length))}
+          />
+        ) : (
+          <AmountField
+            label={label}
+            disabled={!active}
+            format={formatPercent}
+            parse={parsePercent}
+            problem="Use a number from 1 to 100"
+            value={value as number}
+            onChange={(share) => update(nest(path, share))}
+          />
+        )}
       </li>,
     ];
 
-  if (node.kind === "bool")
+  if (node.kind === "list")
     return [
-      <li key={id} className={indent}>
-        <Switch
-          label={node.label}
-          checked={value as boolean}
-          disabled={!active}
-          onCheckedChange={(checked) => update(nest(path, checked))}
-        />
-      </li>,
+      <BlockList
+        key={id}
+        caption={active ? caption(node, id, status) : undefined}
+        disabled={!active}
+        entries={value as string[]}
+        label={label}
+        placeholder={node.placeholder}
+        onChange={(entries) => update(nest(path, entries))}
+      />,
     ];
 
-  const section = value as Section;
-
-  return [
+  const checked = switchedOn(node, value);
+  const switchRow = (
     <li key={id} className={indent}>
       <Switch
-        label={node.label}
-        checked={section.enabled}
+        label={label}
+        caption={active && checked ? caption(node, id, status) : undefined}
+        checked={checked}
         disabled={!active}
-        onCheckedChange={(enabled) =>
-          update(nest([...path, "enabled"], enabled))
+        onCheckedChange={(on) =>
+          update(
+            nest(node.kind === "section" ? [...path, "enabled"] : path, on),
+          )
         }
       />
-    </li>,
-    ...rows(node, section, path, active && section.enabled, update, true),
+    </li>
+  );
+
+  if (node.kind === "bool") return [switchRow];
+
+  return [
+    switchRow,
+    ...rows(node, value as Section, path, active && checked, context, true),
   ];
 };
 
 export const Groups = ({
+  device,
+  disabled,
   options,
+  status,
   update,
-}: {
-  options: Options;
-  update: Update;
-}) => {
+}: Context & { disabled: boolean; options: Options }) => {
   const [open, setOpen] = useState<string>();
 
-  return Object.entries(schema.children).map(([key, node]) => {
-    const section = options[key as keyof typeof schema.children];
+  return shown(schema, device).map(([key, node]) => {
+    if (node.kind !== "section") return null;
+
+    const section = options[key as keyof typeof schema.children] as Section;
+    const label = labelOf(node.label, device);
 
     return (
       <Group
         key={key}
-        label={node.label}
+        label={label}
         checked={section.enabled}
-        disabled={!options.enabled}
+        disabled={disabled}
         open={open === key}
-        summary={
-          key === "shortVideos" ? (
-            <Status options={options} />
-          ) : (
-            count(node, section)
-          )
-        }
+        summary={summary(node, section, device)}
         onCheckedChange={(enabled) => update(nest([key, "enabled"], enabled))}
         onToggle={() => setOpen(open === key ? undefined : key)}
       >
-        {rows(node, section, [key], options.enabled && section.enabled, update)}
+        {rows(node, section, [key], !disabled && section.enabled, {
+          device,
+          status,
+          update,
+        })}
       </Group>
     );
   });

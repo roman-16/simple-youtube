@@ -3,22 +3,42 @@ import type { DeepPartial } from "./merge";
 import { type SectionNode, schema } from "./schema";
 import type { Options } from "./types";
 
-function setAll(node: SectionNode, value: boolean): Record<string, unknown> {
-  const result: Record<string, unknown> = { enabled: value };
+const switches = (
+  node: SectionNode,
+  value: (key: string, child: SectionNode["children"][string]) => unknown,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(node.children)
+      .filter(([, child]) => child.kind !== "list")
+      .map(([key, child]) => [key, value(key, child)])
+      .filter(([, result]) => result !== undefined),
+  );
 
-  for (const [key, child] of Object.entries(node.children)) {
-    if (child.kind === "time") continue;
-    result[key] = child.kind === "section" ? setAll(child, value) : value;
-  }
+const setAll = (node: SectionNode, on: boolean): Record<string, unknown> => ({
+  enabled: on,
+  ...switches(node, (_key, child) => {
+    if (child.kind === "section") return setAll(child, on);
+    return child.kind === "bool" ? on : undefined;
+  }),
+});
 
-  return result;
-}
+const withoutLists = (
+  node: SectionNode,
+  value: Record<string, unknown>,
+): Record<string, unknown> => ({
+  enabled: value.enabled,
+  ...switches(node, (key, child) =>
+    child.kind === "section"
+      ? withoutLists(child, value[key] as Record<string, unknown>)
+      : value[key],
+  ),
+});
 
 export const presets = [
   {
     id: "recommended",
     label: "Reset to recommended",
-    options: defaults as DeepPartial<Options>,
+    options: withoutLists(schema, defaults) as DeepPartial<Options>,
     receipt: "Reset to recommended",
   },
   {
