@@ -27,18 +27,25 @@ const binary = (): string => {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const port = async (profile: string): Promise<string> => {
+const port = async (
+  profile: string,
+  browser: ChildProcess,
+  output: () => string,
+): Promise<string> => {
   const file = join(profile, "DevToolsActivePort");
 
-  for (let tries = 0; tries < 100; tries++) {
+  for (let tries = 0; tries < 300; tries++) {
     if (existsSync(file)) {
       const [found] = readFileSync(file, "utf8").split("\n");
       if (found) return found;
     }
+    if (browser.exitCode !== null) break;
     await wait(100);
   }
 
-  throw new Error("Chrome did not open its debugging port");
+  throw new Error(
+    `Chrome did not open its debugging port:\n${output().slice(-4000)}`,
+  );
 };
 
 type Response = {
@@ -72,15 +79,20 @@ export const launch = async (): Promise<Chrome> => {
       "--hide-scrollbars",
       "--no-default-browser-check",
       "--no-first-run",
+      "--no-sandbox",
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
+  let errors = "";
+  browser.stderr?.on("data", (chunk) => {
+    errors += String(chunk);
+  });
 
   const version = await fetch(
-    `http://127.0.0.1:${await port(profile)}/json/version`,
+    `http://127.0.0.1:${await port(profile, browser, () => errors)}/json/version`,
   ).then(
     (response) => response.json() as Promise<{ webSocketDebuggerUrl: string }>,
   );

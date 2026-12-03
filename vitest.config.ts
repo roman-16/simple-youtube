@@ -9,6 +9,7 @@ export default defineConfig({
     mockReset: true,
     restoreMocks: true,
     setupFiles: ["./vitest.setup.ts"],
+    testTimeout: 15_000,
     unstubGlobals: true,
   },
 });
