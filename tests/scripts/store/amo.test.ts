@@ -1,0 +1,125 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import { amo, type Listing, token } from "../../../scripts/store/amo";
+
+const CREDENTIALS = { issuer: "user:1:2", secret: "secret" };
+
+const ADDON =
+  "https://addons.mozilla.org/api/v5/addons/addon/roman%40lerchster.dev/";
+
+const LISTING: Listing = {
+  categories: ["photos-music-videos"],
+  description: "**Features**",
+  homepage: "https://github.com/roman-16/simple-youtube",
+  summary: "Declutter YouTube.",
+  support_email: "roman@lerchster.dev",
+  support_url: "https://github.com/roman-16/simple-youtube",
+  tags: ["youtube"],
+};
+
+const decode = (part: string) =>
+  JSON.parse(Buffer.from(part, "base64url").toString());
+
+const reply = (status: number, body?: unknown) =>
+  new Response(body === undefined ? null : JSON.stringify(body), { status });
+
+const client = (...responses: Response[]) => {
+  const send = vi.fn<typeof fetch>();
+  for (const response of responses) send.mockResolvedValueOnce(response);
+
+  return { firefox: amo(CREDENTIALS, "roman@lerchster.dev", send), send };
+};
+
+const calls = (send: ReturnType<typeof vi.fn<typeof fetch>>) =>
+  send.mock.calls.map(([url, init]) => `${init?.method} ${url}`);
+
+describe("token", () => {
+  it("signs a short-lived JWT the way AMO checks it", () => {
+    const [header = "", payload = "", signature] = token(
+      CREDENTIALS,
+      1_700_000_000_000,
+    ).split(".");
+
+    expect(decode(header)).toEqual({ alg: "HS256", typ: "JWT" });
+    expect(decode(payload)).toMatchObject({
+      exp: 1_700_000_060,
+      iat: 1_700_000_000,
+      iss: "user:1:2",
+    });
+    expect(signature).toBe(
+      createHmac("sha256", "secret")
+        .update(`${header}.${payload}`)
+        .digest("base64url"),
+    );
+  });
+
+  it("never repeats itself", () => {
+    expect(token(CREDENTIALS)).not.toBe(token(CREDENTIALS));
+  });
+});
+
+describe("amo", () => {
+  it("writes the listing text in English", async () => {
+    const { firefox, send } = client(reply(200, {}));
+
+    await firefox.describe(LISTING);
+
+    const [url, init] = send.mock.calls[0] ?? [];
+    expect(url).toBe(ADDON);
+    expect(init?.method).toBe("PATCH");
+    expect(init?.headers).toMatchObject({
+      Authorization: expect.stringMatching(/^JWT /),
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      categories: ["photos-music-videos"],
+      description: { "en-US": "**Features**" },
+      homepage: { "en-US": "https://github.com/roman-16/simple-youtube" },
+      summary: { "en-US": "Declutter YouTube." },
+      support_email: { "en-US": "roman@lerchster.dev" },
+      support_url: { "en-US": "https://github.com/roman-16/simple-youtube" },
+      tags: ["youtube"],
+    });
+  });
+
+  it("puts the new screenshots up before it takes the old ones down", async () => {
+    const { firefox, send } = client(
+      reply(200, { previews: [{ id: 7 }] }),
+      reply(201, { id: 11 }),
+      reply(200, {}),
+      reply(201, { id: 12 }),
+      reply(200, {}),
+      reply(204),
+    );
+
+    await firefox.show([
+      { caption: "First", image: new Blob(["1"]), name: "screenshot-1.png" },
+      { caption: "Second", image: new Blob(["2"]), name: "screenshot-2.png" },
+    ]);
+
+    expect(calls(send)).toEqual([
+      `GET ${ADDON}`,
+      `POST ${ADDON}previews/`,
+      `PATCH ${ADDON}previews/11/`,
+      `POST ${ADDON}previews/`,
+      `PATCH ${ADDON}previews/12/`,
+      `DELETE ${ADDON}previews/7/`,
+    ]);
+    const form = send.mock.calls[3]?.[1]?.body as FormData;
+    expect(form.get("position")).toBe("1");
+    expect((form.get("image") as File).name).toBe("screenshot-2.png");
+    expect(JSON.parse(String(send.mock.calls[4]?.[1]?.body))).toEqual({
+      caption: { "en-US": "Second" },
+    });
+  });
+
+  it("stops at the first refusal and says what AMO answered", async () => {
+    const { firefox } = client(
+      new Response('{"summary":["Too long"]}', { status: 400 }),
+    );
+
+    await expect(firefox.describe(LISTING)).rejects.toThrow(
+      `PATCH ${ADDON} failed with 400: {"summary":["Too long"]}`,
+    );
+  });
+});
