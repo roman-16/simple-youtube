@@ -17,6 +17,10 @@ const LISTING: Listing = {
   tags: ["youtube"],
 };
 
+const processed = (id: number) => ({ id, image_size: [1280, 800] });
+
+const unprocessed = (id: number) => ({ id, image_size: [] });
+
 const reply = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
@@ -84,10 +88,12 @@ describe("amo", () => {
 
   it("puts the new screenshots up before it takes the old ones down", async () => {
     const { firefox, send } = client(
-      reply(200, { previews: [{ id: 7 }] }),
-      reply(201, { id: 11 }),
+      reply(200, { previews: [processed(7)] }),
+      reply(201, unprocessed(11)),
+      reply(200, { previews: [processed(7), processed(11)] }),
       reply(200, {}),
-      reply(201, { id: 12 }),
+      reply(201, unprocessed(12)),
+      reply(200, { previews: [processed(7), processed(11), processed(12)] }),
       reply(200, {}),
       reply(204),
     );
@@ -100,17 +106,62 @@ describe("amo", () => {
     expect(calls(send)).toEqual([
       `GET ${ADDON}`,
       `POST ${ADDON}previews/`,
+      `GET ${ADDON}`,
       `PATCH ${ADDON}previews/11/`,
       `POST ${ADDON}previews/`,
+      `GET ${ADDON}`,
       `PATCH ${ADDON}previews/12/`,
       `DELETE ${ADDON}previews/7/`,
     ]);
-    const form = send.mock.calls[3]?.[1]?.body as FormData;
+    const form = send.mock.calls[4]?.[1]?.body as FormData;
     expect(form.get("position")).toBe("1");
     expect((form.get("image") as File).name).toBe("screenshot-2.png");
-    expect(JSON.parse(String(send.mock.calls[4]?.[1]?.body))).toEqual({
+    expect(JSON.parse(String(send.mock.calls[6]?.[1]?.body))).toEqual({
       caption: { "en-US": "Second" },
     });
+  });
+
+  it("captions a screenshot only once AMO has processed it", async () => {
+    const { firefox, send, sleep } = client(
+      reply(200, { previews: [] }),
+      reply(201, unprocessed(11)),
+      reply(200, { previews: [unprocessed(11)] }),
+      reply(200, { previews: [unprocessed(11)] }),
+      reply(200, { previews: [processed(11)] }),
+      reply(200, {}),
+    );
+
+    await firefox.show([
+      { caption: "First", image: new Blob(["1"]), name: "screenshot-1.png" },
+    ]);
+
+    expect(calls(send).slice(2)).toEqual([
+      `GET ${ADDON}`,
+      `GET ${ADDON}`,
+      `GET ${ADDON}`,
+      `PATCH ${ADDON}previews/11/`,
+    ]);
+    expect(sleep.mock.calls).toEqual([[5], [5]]);
+  });
+
+  it("gives up on a screenshot AMO does not process", async () => {
+    const checks = Array.from({ length: 60 }, () =>
+      reply(200, { previews: [unprocessed(11)] }),
+    );
+    const { firefox, send } = client(
+      reply(200, { previews: [] }),
+      reply(201, unprocessed(11)),
+      ...checks,
+    );
+
+    await expect(
+      firefox.show([
+        { caption: "First", image: new Blob(["1"]), name: "screenshot-1.png" },
+      ]),
+    ).rejects.toThrow(
+      "AMO did not finish processing screenshot 11 within 5 minutes",
+    );
+    expect(send).toHaveBeenCalledTimes(62);
   });
 
   it("waits out a throttle as long as AMO asks, then tries again", async () => {

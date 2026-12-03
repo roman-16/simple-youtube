@@ -19,7 +19,7 @@ export type Listing = {
 
 export type Screenshot = { caption: string; image: Blob; name: string };
 
-type Preview = { id: number };
+type Preview = { id: number; image_size: number[] };
 
 export const token = ({ issuer, secret }: Credentials, now = Date.now()) => {
   const issued = Math.floor(now / 1000);
@@ -38,6 +38,10 @@ const translated = (value: string) => ({ [LOCALE]: value });
 const THROTTLED = 429;
 
 const ATTEMPTS = 16;
+
+const PROCESSING_CHECKS = 60;
+
+const PROCESSING_PAUSE = 5;
 
 const pause = (seconds: number) =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000));
@@ -93,6 +97,21 @@ export const amo = (
     return response.status === 204 ? undefined : response.json();
   };
 
+  const previews = async () =>
+    ((await request("GET", addon)) as { previews: Preview[] }).previews;
+
+  const untilProcessed = async (id: number) => {
+    for (let check = 1; ; check++) {
+      const preview = (await previews()).find((preview) => preview.id === id);
+      if (preview?.image_size.length) return;
+      if (check === PROCESSING_CHECKS)
+        throw new Error(
+          `AMO did not finish processing screenshot ${id} within ${(PROCESSING_CHECKS * PROCESSING_PAUSE) / 60} minutes`,
+        );
+      await sleep(PROCESSING_PAUSE);
+    }
+  };
+
   return {
     describe: (listing: Listing) =>
       request("PATCH", addon, {
@@ -106,9 +125,7 @@ export const amo = (
       }),
 
     show: async (screenshots: Screenshot[]) => {
-      const { previews } = (await request("GET", addon)) as {
-        previews: Preview[];
-      };
+      const replaced = await previews();
 
       for (const [
         position,
@@ -122,12 +139,14 @@ export const amo = (
           `${addon}previews/`,
           form,
         )) as Preview;
+        // AMO saves the whole preview once it has processed the image, which wipes a caption set before then.
+        await untilProcessed(id);
         await request("PATCH", `${addon}previews/${id}/`, {
           caption: translated(caption),
         });
       }
 
-      for (const { id } of previews)
+      for (const { id } of replaced)
         await request("DELETE", `${addon}previews/${id}/`);
     },
   };
