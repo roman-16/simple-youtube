@@ -43,10 +43,27 @@ export const token = ({ issuer, secret }: Credentials, now = Date.now()) => {
 
 const translated = (value: string) => ({ [LOCALE]: value });
 
+const THROTTLED = 429;
+
+const ATTEMPTS = 16;
+
+const pause = (seconds: number) =>
+  new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+const waitFor = async (response: Response) => {
+  const header = Number(response.headers.get("Retry-After"));
+  if (header > 0) return header;
+
+  const [, seconds] = /in (\d+) seconds/.exec(await response.text()) ?? [];
+
+  return Number(seconds ?? 60);
+};
+
 export const amo = (
   credentials: Credentials,
   guid: string,
   send: typeof fetch = fetch,
+  sleep: (seconds: number) => Promise<unknown> = pause,
 ) => {
   const addon = `${API}/addons/addon/${encodeURIComponent(guid)}/`;
 
@@ -55,16 +72,27 @@ export const amo = (
     url: string,
     body?: FormData | Record<string, unknown>,
   ) => {
-    const response = await send(url, {
-      body: body instanceof FormData ? body : body && JSON.stringify(body),
-      headers: {
-        Authorization: `JWT ${token(credentials)}`,
-        ...(body && !(body instanceof FormData)
-          ? { "Content-Type": "application/json" }
-          : {}),
-      },
-      method,
-    });
+    const attempt = () =>
+      send(url, {
+        body: body instanceof FormData ? body : body && JSON.stringify(body),
+        headers: {
+          Authorization: `JWT ${token(credentials)}`,
+          ...(body && !(body instanceof FormData)
+            ? { "Content-Type": "application/json" }
+            : {}),
+        },
+        method,
+      });
+
+    let response = await attempt();
+    for (
+      let tries = 1;
+      response.status === THROTTLED && tries < ATTEMPTS;
+      tries++
+    ) {
+      await sleep((await waitFor(response)) + 1);
+      response = await attempt();
+    }
     if (!response.ok)
       throw new Error(
         `${method} ${url} failed with ${response.status}: ${await response.text()}`,

@@ -26,8 +26,13 @@ const reply = (status: number, body?: unknown) =>
 const client = (...responses: Response[]) => {
   const send = vi.fn<typeof fetch>();
   for (const response of responses) send.mockResolvedValueOnce(response);
+  const sleep = vi.fn(async (_seconds: number) => {});
 
-  return { firefox: amo(CREDENTIALS, "roman@lerchster.dev", send), send };
+  return {
+    firefox: amo(CREDENTIALS, "roman@lerchster.dev", send, sleep),
+    send,
+    sleep,
+  };
 };
 
 const calls = (send: ReturnType<typeof vi.fn<typeof fetch>>) =>
@@ -111,6 +116,34 @@ describe("amo", () => {
     expect(JSON.parse(String(send.mock.calls[4]?.[1]?.body))).toEqual({
       caption: { "en-US": "Second" },
     });
+  });
+
+  it("waits out a throttle as long as AMO asks, then tries again", async () => {
+    const { firefox, send, sleep } = client(
+      new Response(
+        '{"detail":"Request was throttled. Expected available in 36 seconds."}',
+        { status: 429 },
+      ),
+      new Response(null, { headers: { "Retry-After": "5" }, status: 429 }),
+      reply(200, {}),
+    );
+
+    await firefox.describe(LISTING);
+
+    expect(sleep.mock.calls).toEqual([[37], [6]]);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives up on a throttle that does not end", async () => {
+    const throttled = Array.from(
+      { length: 16 },
+      () =>
+        new Response(null, { headers: { "Retry-After": "1" }, status: 429 }),
+    );
+    const { firefox, send } = client(...throttled);
+
+    await expect(firefox.describe(LISTING)).rejects.toThrow("failed with 429");
+    expect(send).toHaveBeenCalledTimes(16);
   });
 
   it("stops at the first refusal and says what AMO answered", async () => {
