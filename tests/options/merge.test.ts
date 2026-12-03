@@ -21,6 +21,19 @@ describe("deepEqual", () => {
     ).toBe(true);
   });
 
+  it("compares lists by their items, in order", () => {
+    expect(
+      deepEqual({ words: ["cat", "dog"] }, { words: ["cat", "dog"] }),
+    ).toBe(true);
+    expect(
+      deepEqual({ words: ["cat", "dog"] }, { words: ["dog", "cat"] }),
+    ).toBe(false);
+    expect(deepEqual({ words: ["cat"] }, { words: ["cat", "dog"] })).toBe(
+      false,
+    );
+    expect(deepEqual([], {})).toBe(false);
+  });
+
   it("ignores the order of the keys", () => {
     expect(deepEqual({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true);
   });

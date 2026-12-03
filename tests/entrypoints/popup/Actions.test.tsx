@@ -32,6 +32,12 @@ const Popup = ({ initial }: { initial: Options }) => {
       >
         Change something else
       </button>
+      <button
+        type="button"
+        onClick={() => setOptions((current) => structuredClone(current))}
+      >
+        Echo from storage
+      </button>
     </>
   );
 };
@@ -137,6 +143,19 @@ describe("Actions", () => {
       vi.advanceTimersByTime(1);
     });
     expect(undo()).toBeNull();
+  });
+
+  it("keeps the offer when the options come back from storage as copies", () => {
+    mount();
+    choose("Turn everything off");
+
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Echo from storage" }),
+      );
+    });
+
+    expect(undo()).not.toBeNull();
   });
 
   it("withdraws the offer once something else changes", () => {

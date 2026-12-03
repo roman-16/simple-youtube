@@ -6,6 +6,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export const deepEqual = (first: unknown, second: unknown): boolean => {
+  if (Array.isArray(first) && Array.isArray(second))
+    return (
+      first.length === second.length &&
+      first.every((item, index) => deepEqual(item, second[index]))
+    );
   if (!isObject(first) || !isObject(second)) return first === second;
 
   const keys = Object.keys(first);
