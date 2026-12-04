@@ -2,7 +2,7 @@
   "name": "simple-youtube",
   "description": "Declutter YouTube: hide Shorts, short and watched videos, comments, recommendations and more, each with a switch of its own.",
   "private": true,
-  "version": "3.4.4",
+  "version": "3.5.0",
   "type": "module",
   "scripts": {
     "build": "wxt build && wxt build -b firefox",
