@@ -1,5 +1,5 @@
-import { isOn } from "@/options/features";
-import type { Page } from "@/options/schema";
+import { actsOn, featureAt, isOn } from "@/options/features";
+import { FILTERED, type Page } from "@/options/schema";
 import type { Options } from "@/options/storage";
 import type { Count } from "@/status";
 import { HIDDEN } from "./stylesheet";
@@ -59,8 +59,6 @@ const CHANNEL = [
 
 const DURATION = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/;
 
-const VIDEO_PAGES = new Set<Page>(["home", "watch"]);
-
 const text = (element: Element | null | undefined) =>
   (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 
@@ -118,11 +116,12 @@ const wordPattern = (word: string) =>
     "iu",
   );
 
-const recommended = (path: string[]) => (options: Options, page: Page) =>
-  isOn(options, path) &&
-  (VIDEO_PAGES.has(page) ||
-    (page === "subscriptions" &&
-      isOn(options, ["videos", "includeSubscriptions"])));
+const recommended = (key: string) => {
+  const feature = featureAt(key);
+
+  return (options: Options, page: Page) =>
+    isOn(options, feature.path) && actsOn(options, feature, FILTERED, page);
+};
 
 const blocked = (key: "channels" | "words") => (options: Options, page: Page) =>
   isOn(options, ["blocked"]) &&
@@ -138,14 +137,14 @@ const limit = (options: Options) => {
 
 const filters: Filter[] = [
   {
-    applies: recommended(["videos", "removeShortVideos"]),
+    applies: recommended("videos.removeShortVideos"),
     hides: (video, options) =>
       video.length !== null && video.length <= limit(options),
     key: "videos.removeShortVideos",
     measured: (video) => video.length !== null,
   },
   {
-    applies: recommended(["videos", "removeWatched"]),
+    applies: recommended("videos.removeWatched"),
     hides: (video, options) =>
       video.watched !== null &&
       video.watched >= options.videos.removeWatched.threshold,

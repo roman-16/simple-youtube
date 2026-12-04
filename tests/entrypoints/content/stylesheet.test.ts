@@ -68,10 +68,18 @@ describe("applyFlags", () => {
     expect(flags()).toEqual([]);
   });
 
-  it("marks the switches that reach into subscriptions", () => {
-    applyFlags(options({ videos: { includeSubscriptions: true } }));
+  it("marks the switches that bring in a page", () => {
+    applyFlags(
+      options({
+        shorts: { removeFromFeeds: { includeSearchResults: true } },
+        videos: { includeSubscriptions: true },
+      }),
+    );
 
     expect(flags()).toContain(flagOf("videos.includeSubscriptions"));
+    expect(flags()).toContain(
+      flagOf("shorts.removeFromFeeds.includeSearchResults"),
+    );
   });
 });
 
@@ -239,16 +247,36 @@ describe("search results", () => {
     ).toBe(false);
   });
 
-  it("removes the shorts shelf on its own switch", () => {
+  it("keeps the shorts shelf while shorts are removed from feeds", () => {
     load("search-shelves", { on: ["shorts.removeFromFeeds"], path: "search" });
+    expect(targeted()).toEqual([]);
+
+    load("phone-search", { on: ["shorts.removeFromFeeds"], path: "search" });
+    expect(targeted()).toEqual([]);
+  });
+
+  it("removes the shorts shelf once search results are included", () => {
+    load("search-shelves", {
+      on: [
+        "shorts.removeFromFeeds",
+        "shorts.removeFromFeeds.includeSearchResults",
+      ],
+      path: "search",
+    });
 
     expect(targeted()).toEqual([
       'grid-shelf-view-model "Latest Shorts from Chann"',
     ]);
   });
 
-  it("removes the shorts shelf on a phone", () => {
-    load("phone-search", { on: ["shorts.removeFromFeeds"], path: "search" });
+  it("removes the shorts shelf on a phone once search results are included", () => {
+    load("phone-search", {
+      on: [
+        "shorts.removeFromFeeds",
+        "shorts.removeFromFeeds.includeSearchResults",
+      ],
+      path: "search",
+    });
 
     expect(hidden().map((element) => element.tagName.toLowerCase())).toEqual([
       "grid-shelf-view-model",
@@ -468,6 +496,22 @@ describe("measureHidden", () => {
     expect(
       measureHidden(options({ homeFeed: { removeShelves: false } }), "home"),
     ).not.toHaveProperty("homeFeed.removeShelves");
+  });
+
+  it("counts the shorts in search results only once they are included", () => {
+    load("search-shelves", { path: "search" });
+
+    expect(measureHidden(options(), "search")).not.toHaveProperty(
+      "shorts.removeFromFeeds",
+    );
+    expect(
+      measureHidden(
+        options({
+          shorts: { removeFromFeeds: { includeSearchResults: true } },
+        }),
+        "search",
+      ),
+    ).toHaveProperty("shorts.removeFromFeeds", 1);
   });
 
   it("counts nothing on a page the rules leave alone", () => {

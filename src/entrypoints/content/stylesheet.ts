@@ -1,4 +1,5 @@
 import {
+  actsOn,
   type Feature,
   features,
   flagOf,
@@ -19,7 +20,8 @@ const hiding = features.flatMap((feature) =>
 
 const flagged = features.filter(
   ({ node }) =>
-    rulesOf(node).length > 0 || (node.kind === "bool" && node.subscriptions),
+    rulesOf(node).length > 0 ||
+    (node.kind === "bool" && node.includes !== undefined),
 );
 
 const selectorsOf = (rule: Rule) => [
@@ -30,16 +32,17 @@ const onPage = (page: Page) => `[${PAGE}="${page}"]`;
 
 const roots = (feature: Feature, rule: Rule): string[] => {
   const root = `html[${feature.flag}]${rule.with ? `[${flagOf(rule.with)}]` : ""}`;
-  if (!rule.pages) return [root];
-
-  const listed = `${root}:is(${rule.pages.map(onPage).join(", ")})`;
-  if (rule.pages.includes("subscriptions")) return [listed];
+  const { pages } = rule;
+  if (!pages) return [root];
 
   return [
-    listed,
-    ...feature.extenders.map(
-      (extender) => `${root}[${flagOf(extender)}]${onPage("subscriptions")}`,
-    ),
+    `${root}:is(${pages.map(onPage).join(", ")})`,
+    ...feature.extenders
+      .filter((extender) => !pages.includes(extender.page))
+      .map(
+        (extender) =>
+          `${root}[${flagOf(extender.key)}]${onPage(extender.page)}`,
+      ),
   ];
 };
 
@@ -69,17 +72,6 @@ export const applyFlags = (options: Options) => {
     else root.removeAttribute(flag);
 };
 
-const reachesPage = (
-  options: Options,
-  feature: Feature,
-  rule: Rule,
-  page: Page,
-) =>
-  !rule.pages ||
-  rule.pages.includes(page) ||
-  (page === "subscriptions" &&
-    feature.extenders.some((extender) => isOn(options, extender.split("."))));
-
 const outermost = (elements: Set<Element>) =>
   [...elements].filter(
     (element) =>
@@ -99,7 +91,7 @@ export const measureHidden = (
       (rule) =>
         rule.counted !== false &&
         (!rule.with || isOn(options, rule.with.split("."))) &&
-        reachesPage(options, feature, rule, page),
+        actsOn(options, feature, rule.pages, page),
     );
     if (rules.length === 0 || !isOn(options, feature.path)) continue;
 

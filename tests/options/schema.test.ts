@@ -47,14 +47,15 @@ describe("schema", () => {
     expect(removeWatched.children.threshold.default).toBe(90);
   });
 
-  it("keeps subscriptions out of both feeds' removals by default", () => {
+  it("keeps subscriptions and search out of both feeds' removals by default", () => {
+    const { includeSearchResults, includeSubscriptions } =
+      schema.children.shorts.children.removeFromFeeds.children;
+
     expect(schema.children.videos.children.includeSubscriptions.default).toBe(
       false,
     );
-    expect(
-      schema.children.shorts.children.removeFromFeeds.children
-        .includeSubscriptions.default,
-    ).toBe(false);
+    expect(includeSearchResults.default).toBe(false);
+    expect(includeSubscriptions.default).toBe(false);
   });
 
   it("names the switch a rule waits for", () => {

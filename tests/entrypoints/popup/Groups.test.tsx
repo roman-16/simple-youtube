@@ -230,6 +230,17 @@ describe("Groups", () => {
       });
     });
 
+    it("brings search results into the shorts removal", () => {
+      const update = mount();
+      open("Shorts");
+
+      toggle("Include search results");
+
+      expect(update).toHaveBeenCalledWith({
+        shorts: { removeFromFeeds: { includeSearchResults: true } },
+      });
+    });
+
     it("reports a new maximum length", () => {
       const update = mount();
       open("Videos");
@@ -300,6 +311,7 @@ describe("Groups", () => {
       for (const label of [
         "Redirect to the video page",
         "Remove from feeds",
+        "Include search results",
         "Include subscriptions",
         "Remove from the channel tabs",
         "Remove from the sidebar",

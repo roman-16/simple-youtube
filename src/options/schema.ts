@@ -17,7 +17,7 @@ type BoolNode = Hiding & {
   kind: "bool";
   label: Label;
   default: boolean;
-  subscriptions?: boolean;
+  includes?: Page;
 };
 
 type TimeValue = { hours: number; minutes: number; seconds: number };
@@ -84,7 +84,7 @@ const section = <C extends Record<string, AnyNode>>(
   ...extra,
 });
 
-const FILTERED: readonly Page[] = ["home", "watch"];
+export const FILTERED: readonly Page[] = ["home", "watch"];
 
 const videos = (...inner: string[]): Rule => {
   const has = inner.map((part) => `:has(${part})`).join("");
@@ -292,7 +292,7 @@ export const schema = section("Enabled", true, {
       ],
     }),
     includeSubscriptions: bool("Include subscriptions", false, {
-      subscriptions: true,
+      includes: "subscriptions",
     }),
   }),
   blocked: section(
@@ -310,8 +310,11 @@ export const schema = section("Enabled", true, {
       "Remove from feeds",
       true,
       {
+        includeSearchResults: bool("Include search results", false, {
+          includes: "search",
+        }),
         includeSubscriptions: bool("Include subscriptions", false, {
-          subscriptions: true,
+          includes: "subscriptions",
         }),
       },
       {
@@ -322,7 +325,7 @@ export const schema = section("Enabled", true, {
               "ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts])",
               "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)",
             ],
-            pages: ["home", "other", "search", "watch"],
+            pages: ["home", "other", "watch"],
             phone: [
               "ytm-rich-item-renderer:has(ytm-shorts-lockup-view-model)",
               "ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model)",

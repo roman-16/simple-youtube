@@ -1,10 +1,18 @@
-import { type AnyNode, type Label, type SectionNode, schema } from "./schema";
+import {
+  type AnyNode,
+  type Label,
+  type Page,
+  type SectionNode,
+  schema,
+} from "./schema";
 import type { Options } from "./types";
 
 export type Device = "desktop" | "phone";
 
+export type Extender = { key: string; page: Page };
+
 export type Feature = {
-  extenders: string[];
+  extenders: Extender[];
   flag: string;
   key: string;
   node: AnyNode;
@@ -17,17 +25,19 @@ const kebab = (word: string) =>
 export const flagOf = (key: string) =>
   `data-sy-${key.split(".").map(kebab).join("-")}`;
 
-const subscriptionSwitches = (node: SectionNode, path: string[]) =>
-  Object.entries(node.children)
-    .filter(([, child]) => child.kind === "bool" && child.subscriptions)
-    .map(([key]) => [...path, key].join("."));
+const includeSwitches = (node: SectionNode, path: string[]): Extender[] =>
+  Object.entries(node.children).flatMap(([key, child]) =>
+    child.kind === "bool" && child.includes
+      ? [{ key: [...path, key].join("."), page: child.includes }]
+      : [],
+  );
 
 const collect = (
   node: SectionNode,
   path: string[],
-  inherited: string[],
+  inherited: Extender[],
 ): Feature[] => {
-  const extenders = [...inherited, ...subscriptionSwitches(node, path)];
+  const extenders = [...inherited, ...includeSwitches(node, path)];
 
   return Object.entries(node.children).flatMap(([key, child]) => {
     const childPath = [...path, key];
@@ -43,7 +53,7 @@ const collect = (
     return [
       {
         ...feature,
-        extenders: [...extenders, ...subscriptionSwitches(child, childPath)],
+        extenders: [...extenders, ...includeSwitches(child, childPath)],
       },
       ...collect(child, childPath, extenders),
     ];
@@ -92,6 +102,19 @@ export const isOn = (options: Options, path: string[]): boolean => {
 
   return true;
 };
+
+export const actsOn = (
+  options: Options,
+  feature: Feature,
+  pages: readonly Page[] | undefined,
+  page: Page,
+): boolean =>
+  !pages ||
+  pages.includes(page) ||
+  feature.extenders.some(
+    (extender) =>
+      extender.page === page && isOn(options, extender.key.split(".")),
+  );
 
 export const labelOf = (label: Label, device: Device) =>
   typeof label === "string" ? label : label[device];

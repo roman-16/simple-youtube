@@ -42,7 +42,11 @@ describe("defaults", () => {
         enabled: true,
         redirectToVideo: true,
         removeFromChannelTabs: false,
-        removeFromFeeds: { enabled: true, includeSubscriptions: false },
+        removeFromFeeds: {
+          enabled: true,
+          includeSearchResults: false,
+          includeSubscriptions: false,
+        },
         removeFromSidebar: true,
       },
       sidebarAndHeader: {

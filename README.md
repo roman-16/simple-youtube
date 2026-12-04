@@ -28,7 +28,7 @@ Every feature is individually toggleable. Defaults are listed below, and your se
 - **Blocked**: hide the videos of the channels you list, matched by the name YouTube shows, and of titles holding the words you list, matched as whole words, everywhere but the channel's own page. Case never matters. (empty)
 - **Shorts**
   - **Redirect to the video page**: open Shorts on the normal video page. (on)
-  - **Remove from feeds**: hide Shorts shelves and Shorts items in the home feed and in search results, optionally including the Subscriptions feed (off by default). (on)
+  - **Remove from feeds**: hide Shorts shelves and Shorts items in the home feed, optionally including search results and the Subscriptions feed (both off by default). (on)
   - **Remove from the channel tabs**: hide the Shorts tab on channel pages. (off)
   - **Remove from the sidebar**: hide Shorts in the sidebar and mini guide, and the Shorts tab of the bottom bar on a phone. (on)
 - **Sidebar and header**

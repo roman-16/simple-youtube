@@ -16,12 +16,16 @@ describe("features", () => {
     expect(flags).toEqual([...new Set(flags)]);
   });
 
-  it("lets a subscriptions switch reach its whole group", () => {
+  it("lets an include switch bring its page to its whole group", () => {
     expect(featureAt("videos.removeMixes").extenders).toEqual([
-      "videos.includeSubscriptions",
+      { key: "videos.includeSubscriptions", page: "subscriptions" },
     ]);
     expect(featureAt("shorts.removeFromFeeds").extenders).toEqual([
-      "shorts.removeFromFeeds.includeSubscriptions",
+      { key: "shorts.removeFromFeeds.includeSearchResults", page: "search" },
+      {
+        key: "shorts.removeFromFeeds.includeSubscriptions",
+        page: "subscriptions",
+      },
     ]);
     expect(featureAt("homeFeed.removePosts").extenders).toEqual([]);
   });
