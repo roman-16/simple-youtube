@@ -354,7 +354,7 @@ export const schema = section("Enabled", true, {
         hides: [
           {
             desktop: [
-              'ytd-guide-entry-renderer[is-primary]:has(a[title="Shorts"])',
+              `${guideSection(['="/"'])} ytd-guide-entry-renderer:has(a#endpoint[title="Shorts"])`,
               'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])',
             ],
             phone: ["ytm-pivot-bar-item-renderer:has(.pivot-shorts)"],
