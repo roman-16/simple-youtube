@@ -107,7 +107,7 @@ describe("Groups", () => {
       expect(name("Videos").textContent).toBe("Videos 1 of 8 on");
       expect(name("Shorts").textContent).toBe("Shorts 3 of 4 on");
       expect(name("Sidebar and header").textContent).toBe(
-        "Sidebar and header 2 of 5 on",
+        "Sidebar and header 3 of 6 on",
       );
     });
 

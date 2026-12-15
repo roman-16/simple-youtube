@@ -52,8 +52,9 @@ describe("defaults", () => {
       sidebarAndHeader: {
         enabled: true,
         removeCreate: false,
-        removeExplore: true,
         removeMoreFromYouTube: true,
+        removeMovies: true,
+        removeMusic: true,
         removeNotifications: false,
         removeVoiceSearch: false,
       },

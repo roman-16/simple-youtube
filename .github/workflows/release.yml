@@ -1,88 +1,159 @@
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to release (e.g. 1.0.0)"
-        required: true
-        type: string
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches:
+      - main
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  prepare:
+  resolve:
+    # workflow_run carries this repository's write token whatever run finished,
+    # so a release only ever follows a push to this repository's own main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+      release: ${{ steps.decide.outputs.release }}
+      sha: ${{ steps.decide.outputs.sha }}
+      tag: ${{ steps.decide.outputs.tag }}
     steps:
-      - name: Validate version
-        run: |
-          if ! echo "${{ inputs.version }}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$'; then
-            echo "::error::Invalid version '${{ inputs.version }}'. Expected semver like 2.3.3 or 2.3.3-rc.1"
-            exit 1
-          fi
-
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Check tag does not exist
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Decide what to release
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if git rev-parse "v${{ inputs.version }}" >/dev/null 2>&1; then
-            echo "::error::Tag v${{ inputs.version }} already exists"
-            exit 1
+          nothing() {
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          version=$(bun scripts/changelog.ts)
+          if [ -z "$version" ]; then
+            nothing "CHANGELOG.md names no version to release."
+          fi
+          tag="v$version"
+
+          state=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || echo missing)
+          if [ "$state" = "false" ]; then
+            nothing "$tag is already published; CHANGELOG.md asks for nothing new."
           fi
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+            sha=$(git rev-parse "$tag^{commit}")
+            echo "Tag $tag exists; resuming the release from $sha."
+          else
+            sha="$HEAD_SHA"
+          fi
 
-      - name: Bump version, commit and tag
-        id: tag
-        run: |
-          git config user.name "Roman"
-          git config user.email "roman@lerchster.dev"
-          bun pm pkg set version="${{ inputs.version }}"
-          git commit --all --message "chore(release): v${{ inputs.version }}"
-          git tag --annotate "v${{ inputs.version }}" --message "Release v${{ inputs.version }}"
-          git push origin HEAD --follow-tags
-          echo "tag=v${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          {
+            echo "release=true"
+            echo "sha=$sha"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
 
-  build:
-    needs: prepare
+          {
+            echo "## Releasing $tag"
+            echo
+            bun scripts/changelog.ts --notes
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: resolve
+    if: needs.resolve.outputs.release == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-      - name: Install
-        run: bun install --frozen-lockfile
-      - name: Test
-        run: bun run test
-      - name: Build
-        run: bun run zip
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: extensions
-          path: .output/*.zip
-          include-hidden-files: true
-          if-no-files-found: error
+          fetch-depth: 0
+          ref: ${{ needs.resolve.outputs.sha }}
 
-  publish-chrome:
-    needs: build
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build the zips
+        run: bun run zip
+
+      - name: Tag the checked commit
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            echo "Reusing existing tag $TAG."
+            exit 0
+          fi
+          git config user.name "Roman"
+          git config user.email "roman@lerchster.dev"
+          git tag --annotate "$TAG" "$SHA" --message "Release $TAG"
+          git push origin "$TAG"
+
+      - name: Write the release notes
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          bun scripts/changelog.ts --notes > "$notes"
+          previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+          if [ -n "$previous" ]; then
+            printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$TAG" >> "$notes"
+          fi
+          cat "$notes"
+
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          tag_name: ${{ needs.resolve.outputs.tag }}
+          name: ${{ needs.resolve.outputs.tag }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: |
+            .output/chrome-extension.zip
+            .output/firefox-extension.zip
+
+  # The Chrome Web Store and addons.mozilla.org refuse a version uploaded twice,
+  # so each upload runs after the release, on its own, from the release's zips.
+  # When one fails, re-run that job alone: re-running the whole workflow finds
+  # the release published and does nothing.
+  chrome:
+    needs: [resolve, release]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: extensions
-          path: .
-      - uses: mnao305/chrome-extension-upload@v7.0.0
+      - name: Download the release's zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern chrome-extension.zip
+
+      - name: Upload to the Chrome Web Store
+        uses: mnao305/chrome-extension-upload@f549d5d654694a7722d6abfa64c97409ad5e64c1 # v7.0.0
         with:
           extension-id: iecgbpoggpmlohjeojnjjihabobaaeek
           publisher-id: ${{ secrets.CHROME_PUBLISHER_ID }}
@@ -91,61 +162,51 @@ jobs:
           client-secret: ${{ secrets.CHROME_CLIENT_SECRET }}
           refresh-token: ${{ secrets.CHROME_REFRESH_TOKEN }}
 
-  publish-firefox:
-    needs: build
+  firefox:
+    needs: [resolve, release]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: extensions
-          path: .
-      - uses: wdzeng/firefox-addon@v1
+      - name: Download the release's zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern firefox-extension.zip
+
+      - name: Upload to addons.mozilla.org
+        uses: wdzeng/firefox-addon@3184ee491b500e080885e046051366a4228c6e5d # v1.2.1
         with:
           addon-guid: roman@lerchster.dev
           xpi-path: firefox-extension.zip
           jwt-issuer: ${{ secrets.FIREFOX_API_KEY }}
           jwt-secret: ${{ secrets.FIREFOX_API_SECRET }}
 
-  publish-firefox-listing:
-    needs: [prepare, publish-firefox]
+  firefox-listing:
+    needs: [resolve, firefox]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-      - name: Install
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install dependencies
         run: bun install --frozen-lockfile
+
       - name: Make the listing
         run: bun run store
+
       - name: Upload the listing
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store-listing
           path: .output/store/
           if-no-files-found: error
+
       - name: Publish the listing
         env:
           FIREFOX_API_KEY: ${{ secrets.FIREFOX_API_KEY }}
           FIREFOX_API_SECRET: ${{ secrets.FIREFOX_API_SECRET }}
         run: bun run store:publish
-
-  github-release:
-    needs: [prepare, build]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: extensions
-          path: .
-      - name: Create release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${{ needs.prepare.outputs.tag }}" \
-            --repo "${{ github.repository }}" \
-            --title "${{ needs.prepare.outputs.tag }}" \
-            --generate-notes \
-            chrome-extension.zip firefox-extension.zip

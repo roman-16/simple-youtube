@@ -108,8 +108,34 @@ const PANEL_OPEN = [
   "ytd-playlist-panel-renderer:not([hidden])",
 ].join(", ");
 
+const endpoint = (link: string) => `a#endpoint[href${link}]`;
+
+const endpoints = (links: string[]) => links.map(endpoint).join(", ");
+
+const HOME = endpoint('="/"');
+
+const HOME_SECTION = `ytd-guide-section-renderer:has(${HOME})`;
+
 const guideSection = (links: string[]) =>
-  `ytd-guide-section-renderer:has(${links.map((link) => `a#endpoint[href${link}]`).join(", ")})`;
+  `ytd-guide-section-renderer:not(:has(${HOME})):has(${endpoints(links)})`;
+
+const guideGroup = (links: string[]) =>
+  `ytd-guide-collapsible-section-entry-renderer:has(${endpoints(links)})`;
+
+const guideEntry = (anchor: string, within = "ytd-guide-section-renderer") =>
+  `${within} > #items > ytd-guide-entry-renderer:has(> ${anchor})`;
+
+const MOVIES = '^="/feed/storefront"';
+
+const MUSIC = '="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"';
+
+const EXPLORE = ['="/gaming"', MOVIES, MUSIC];
+
+const MORE_FROM_YOUTUBE = [
+  '^="https://music.youtube.com"',
+  '^="https://www.youtubekids.com"',
+  '="/premium"',
+];
 
 export const schema = section("Enabled", true, {
   homeFeed: section("Home feed", true, {
@@ -354,7 +380,7 @@ export const schema = section("Enabled", true, {
         hides: [
           {
             desktop: [
-              `${guideSection(['="/"'])} ytd-guide-entry-renderer:has(a#endpoint[title="Shorts"])`,
+              guideEntry('a#endpoint[title="Shorts"]', HOME_SECTION),
               'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])',
             ],
             phone: ["ytm-pivot-bar-item-renderer:has(.pivot-shorts)"],
@@ -365,16 +391,16 @@ export const schema = section("Enabled", true, {
     ),
   }),
   sidebarAndHeader: section("Sidebar and header", true, {
-    removeExplore: bool("Remove Explore", true, {
+    removeMovies: bool("Remove Movies", true, {
+      hides: [{ desktop: [guideEntry(endpoint(MOVIES))] }],
+      single: true,
+    }),
+    removeMusic: bool("Remove Music", true, {
       hides: [
+        { desktop: [guideEntry(endpoint(MUSIC))] },
         {
-          desktop: [
-            guideSection([
-              '="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"',
-              '="/gaming"',
-              '^="/feed/storefront"',
-            ]),
-          ],
+          desktop: [guideSection(EXPLORE)],
+          with: "sidebarAndHeader.removeMovies",
         },
       ],
       single: true,
@@ -383,11 +409,8 @@ export const schema = section("Enabled", true, {
       hides: [
         {
           desktop: [
-            guideSection([
-              '^="https://music.youtube.com"',
-              '^="https://www.youtubekids.com"',
-              '="/premium"',
-            ]),
+            guideSection(MORE_FROM_YOUTUBE),
+            guideGroup(MORE_FROM_YOUTUBE),
           ],
         },
       ],

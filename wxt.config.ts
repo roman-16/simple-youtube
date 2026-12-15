@@ -1,4 +1,5 @@
 import { defineConfig } from "wxt";
+import { latest, read } from "./scripts/changelog";
 
 export const FIREFOX_ADDON = "roman@lerchster.dev";
 
@@ -10,6 +11,7 @@ export default defineConfig({
   manifest: {
     name: "Simple YouTube",
     permissions: ["storage"],
+    version: latest(read()).version,
     host_permissions: ["*://*.youtube.com/*"],
     icons: {
       16: "icons/16.png",

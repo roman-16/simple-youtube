@@ -32,7 +32,7 @@ Every feature is individually toggleable. Defaults are listed below, and your se
   - **Remove from the channel tabs**: hide the Shorts tab on channel pages. (off)
   - **Remove from the sidebar**: hide Shorts in the sidebar and mini guide, and the Shorts tab of the bottom bar on a phone. (on)
 - **Sidebar and header**
-  - **Remove Explore** and **Remove More from YouTube**: hide those sidebar sections. (on)
+  - **Remove Movies**, **Remove Music** and **Remove More from YouTube**: hide those parts of the sidebar. (on)
   - **Remove the Create button**, **Remove voice search**, **Remove the notification bell**. (off)
 
 The popup shows the groups as cards, in your browser's light or dark theme. A click on a group's name opens its switches, one group at a time. Under each switch it says what that switch hid on the page you have open, for example `2 hidden on this page` or, for short videos, `7 of 21 videos hidden on this page`.
@@ -75,7 +75,18 @@ bun run test       # unit tests
 bun run typecheck  # type-check
 bunx biome check . # format and lint checks
 bun run store      # store listing: descriptions and screenshots into .output/store/
+bun run notes      # the version and the release notes CHANGELOG.md would publish
 ```
+
+### Releasing
+
+[`CHANGELOG.md`](CHANGELOG.md) is the release button. Add a version section to it in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form and push it to `main`; that is the whole of it. The version, the tag, the release notes and the version the extension reports all come from that one section.
+
+A section may open with `### Highlights` above the categories: the few bullets somebody skims to learn what the release is about, each restating an entry below it. A release that amounts to bug fixes has none. The section is written when the release is cut, from the commits since the last tag, so there is no `[Unreleased]` heading and a push that is not a release leaves the file untouched.
+
+The **Release** workflow runs when **Check** passes on `main`, reads the newest section, and stops when its release is already published, which is what nearly every push does. Otherwise it builds the zips, tags the commit, publishes the GitHub release with the section as its notes, and then uploads to the Chrome Web Store and addons.mozilla.org and publishes the Firefox listing.
+
+A release that failed before the GitHub release is finished by re-running the workflow: an existing tag is reused and its own commit released. The stores refuse a version uploaded twice, so a failed upload is re-run as that one job. `bun run test` holds the file to its format: versions are three numbers and move one step at a time, so after 3.5.1 the file may say 3.5.2, 3.6.0 or 4.0.0 and nothing else, and a `[YANKED]` section is never published again.
 
 ### Store listing
 

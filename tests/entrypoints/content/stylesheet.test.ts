@@ -396,10 +396,20 @@ describe("shorts", () => {
     expect(targeted()).toEqual([SHORTS_SHELF]);
   });
 
-  it("removes the entry from the sidebars and the bottom bar", () => {
-    load("guide", { on: ["shorts.removeFromSidebar"], path: "home" });
-    expect(targeted()).toEqual(['ytd-guide-entry-renderer "Shorts"']);
+  it.each(["guide-groups", "guide-sections"])(
+    "removes the entry from the %s sidebar, not a channel called Shorts",
+    (name) => {
+      load(name, { on: ["shorts.removeFromSidebar"], path: "home" });
 
+      expect(hidden()).toEqual([
+        document.querySelector(
+          'ytd-guide-entry-renderer:has(> a#endpoint[title="Shorts"]:not([href]))',
+        ),
+      ]);
+    },
+  );
+
+  it("removes the entry from the mini guide and the bottom bar", () => {
     load("mini-guide", { on: ["shorts.removeFromSidebar"], path: "home" });
     expect(targeted()).toEqual(['ytd-mini-guide-entry-renderer "Shorts"']);
 
@@ -425,29 +435,84 @@ describe("shorts", () => {
 describe("sidebar and header", () => {
   it.each([
     [
-      "sidebarAndHeader.removeExplore",
-      'ytd-guide-section-renderer "Explore Music Movies Gam"',
+      "guide-groups",
+      ["sidebarAndHeader.removeMovies"],
+      ['ytd-guide-entry-renderer "Movies"'],
     ],
     [
-      "sidebarAndHeader.removeMoreFromYouTube",
-      'ytd-guide-section-renderer "More from YouTube YouTub"',
+      "guide-groups",
+      ["sidebarAndHeader.removeMusic"],
+      ['ytd-guide-entry-renderer "Music"'],
     ],
-  ])("%s removes its section", (key, section) => {
-    load("guide-sections", { on: [key], path: "home" });
+    [
+      "guide-groups",
+      ["sidebarAndHeader.removeMoreFromYouTube"],
+      [
+        'ytd-guide-collapsible-section-entry-renderer "More YouTube Music YouTu"',
+      ],
+    ],
+    [
+      "guide-sections",
+      ["sidebarAndHeader.removeMovies"],
+      ['ytd-guide-entry-renderer "Movies"'],
+    ],
+    [
+      "guide-sections",
+      ["sidebarAndHeader.removeMusic"],
+      ['ytd-guide-entry-renderer "Music"'],
+    ],
+    [
+      "guide-sections",
+      ["sidebarAndHeader.removeMovies", "sidebarAndHeader.removeMusic"],
+      ['ytd-guide-section-renderer "Explore Music Movies Gam"'],
+    ],
+    [
+      "guide-sections",
+      ["sidebarAndHeader.removeMoreFromYouTube"],
+      ['ytd-guide-section-renderer "More from YouTube YouTub"'],
+    ],
+  ])("in the %s sidebar, %j removes its part", (name, on, parts) => {
+    load(name, { on, path: "home" });
 
-    expect(targeted()).toEqual([section]);
+    expect(targeted()).toEqual(parts);
   });
 
-  it("leaves the other sections", () => {
-    load("guide", {
+  it.each([
+    [
+      "guide-groups",
+      [
+        "Home",
+        "You",
+        "History",
+        "Playlists",
+        "Watch later",
+        "Downloads",
+        "Subscriptions",
+        "Channel One",
+        "Channel Two",
+        "Shorts",
+        "Show more",
+        "Show less",
+      ],
+    ],
+    ["guide-sections", ["Home", "Subscriptions", "Channel One", "Shorts"]],
+  ])("leaves the viewer's own entries in the %s sidebar", (name, kept) => {
+    load(name, {
       on: [
-        "sidebarAndHeader.removeExplore",
+        "shorts.removeFromSidebar",
         "sidebarAndHeader.removeMoreFromYouTube",
+        "sidebarAndHeader.removeMovies",
+        "sidebarAndHeader.removeMusic",
       ],
       path: "home",
     });
+    const removed = hidden();
 
-    expect(targeted()).toEqual([]);
+    expect(
+      [...document.querySelectorAll("a#endpoint")]
+        .filter((endpoint) => !removed.some((part) => part.contains(endpoint)))
+        .map((endpoint) => endpoint.getAttribute("title")),
+    ).toEqual(kept);
   });
 
   it.each([
