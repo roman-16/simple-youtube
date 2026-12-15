@@ -5,7 +5,8 @@ import { defaults } from "../../src/options/defaults";
 import { type DeepPartial, deepMerge } from "../../src/options/merge";
 import { presets } from "../../src/options/presets";
 import type { Options } from "../../src/options/types";
-import { type Chrome, launch, type Session } from "./chrome";
+import { type Chrome, launch, type Session, until, wait } from "../chrome";
+import { arrive, browse, welcome } from "../youtube";
 import { SHOTS } from "./listing";
 import {
   type Canvas,
@@ -16,8 +17,6 @@ import {
   STORE,
   scheme,
   stylesheet,
-  until,
-  wait,
 } from "./pictures";
 
 const ASSETS = ".github/assets";
@@ -33,8 +32,6 @@ const FILMS = ["aqz-KE-bpKQ", "eRsGyueVLvQ", "WhWc3b3KhnY"];
 const VIEWING = 25_000;
 
 const MOMENT = 160;
-
-const VIEWPORT: Canvas = { height: 1200, width: 1440 };
 
 const PAIR: Canvas = { height: 560, width: 1280 };
 
@@ -130,48 +127,15 @@ const play = (page: Session, ms: number) =>
     userGesture: true,
   });
 
-const welcome = async (page: Session) => {
-  for (const [name, value] of [
-    ["PREF", "hl=en"],
-    ["SOCS", "CAI"],
-  ])
-    await page.call("Network.setCookie", {
-      domain: ".youtube.com",
-      name,
-      path: "/",
-      secure: true,
-      value,
-    });
-};
-
-const browse = async (chrome: Chrome, colors: Scheme) => {
-  const page = await chrome.page("about:blank");
-  const agent = await page.evaluate<string>("navigator.userAgent");
-  await page.call("Network.enable");
-  await page.call("Network.setUserAgentOverride", {
-    acceptLanguage: "en-US",
-    userAgent: agent.replace("HeadlessChrome", "Chrome"),
-  });
-  await welcome(page);
-  await page.call("Emulation.setDeviceMetricsOverride", {
-    deviceScaleFactor: 1,
-    height: VIEWPORT.height,
-    mobile: false,
-    width: VIEWPORT.width,
-  });
+const openPage = async (chrome: Chrome, colors: Scheme) => {
+  const page = await browse(chrome);
   await scheme(page, colors);
-  await page.call("Page.enable");
 
   return page;
 };
 
-const arrive = async (page: Session, url: string) => {
-  await page.call("Page.navigate", { url });
-  if (!(await until(page, "document.querySelector('ytd-app')", MINUTE))) {
-    if (await page.evaluate<boolean>("location.host.startsWith('consent.')"))
-      throw new Error("YouTube showed its cookie consent page");
-    throw new Error(`YouTube showed nothing at ${url}`);
-  }
+const visit = async (page: Session, url: string) => {
+  await arrive(page, url);
   if (
     await page.evaluate<boolean>(
       visible("yt-playability-error-supported-renderers"),
@@ -181,9 +145,9 @@ const arrive = async (page: Session, url: string) => {
 };
 
 const watchFilms = async (chrome: Chrome) => {
-  const page = await browse(chrome, "dark");
+  const page = await openPage(chrome, "dark");
   for (const film of FILMS) {
-    await arrive(page, `${WATCH}${film}`);
+    await visit(page, `${WATCH}${film}`);
     await until(page, `document.querySelector('${VIDEO}')`, MINUTE);
     await play(page, VIEWING).catch(() => wait(VIEWING));
   }
@@ -196,7 +160,7 @@ const stage = async (page: Session, scene: Scene) => {
       await page.call("Network.clearBrowserCookies");
       await welcome(page);
     }
-    await arrive(page, scene.url);
+    await visit(page, scene.url);
     if (scene.video && !(await until(page, READY, MINUTE / 3))) continue;
     if (await until(page, visible(scene.shorts), 100)) return;
   }
@@ -241,7 +205,7 @@ const beforeAndAfter = async (
   colors: Scheme,
 ) => {
   await configure(settings, everythingOff);
-  const page = await browse(chrome, colors);
+  const page = await openPage(chrome, colors);
   await stage(page, scene);
   await prepare(page, scene);
   const before = await capture(page);

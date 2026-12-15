@@ -1,11 +1,12 @@
 # Simple YouTube
 
 - The popup's look is a copy of the design system in `~/.nixos/shared/design`: `src/entrypoints/popup/design/tokens.css` holds its palettes and font, `design.css` its roles and the parts the popup uses, rule for rule. It is a copy because that repository is private and the stores' reviewers build the extension from this one alone. A color, a size or a part changes in the system first and is copied here afterwards, and a component never writes one of its own.
+- A report's page structure carries only tags, ids, classes, marker attributes and YouTube's own fixed links, never text, titles, labels, pictures or links to channels and videos, because a signed-in page names the viewer's subscriptions and issues are public.
 
 ## The README
 
 - The README down to Installation is also the stores' description: its HTML (pictures, buttons, badges) shows on GitHub only and is left out of it, so whatever the stores must say is written in Markdown.
-- Its pictures in `.github/assets/` are committed, made by `bun run readme` on a PC and never in CI, because YouTube asks browsers in data centers to sign in. A change to the popup, or to what the recommended settings hide, reruns it and commits the pictures with it.
+- Its pictures in `.github/assets/` are committed, made by `bun run readme` on a PC and never in CI, because it plays videos and YouTube is reported to refuse playback to browsers in data centers. A change to the popup, or to what the recommended settings hide, reruns it and commits the pictures with it.
 - The before and after pictures show the recommended settings to a signed-out visitor, so they show what installing does and hold no account; videos from other channels are blurred because the README is public.
 
 ## The changelog is the release button

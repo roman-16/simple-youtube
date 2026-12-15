@@ -113,6 +113,28 @@ describe("videos up to a length", () => {
     expect(lengths()).toEqual([]);
   });
 
+  it("counts a video that holds the player apart", () => {
+    load("home-feed", { path: "home" });
+    hideVideos(options(), "home");
+    document.querySelector(".sy-hide-video")?.append(
+      Object.assign(document.createElement("div"), {
+        id: "player-container-id",
+      }),
+    );
+
+    expect(measureVideos(options(), "home")).toEqual({
+      "videos.removeShortVideos": {
+        held: expect.objectContaining({
+          count: 1,
+          kept: ["player"],
+          page: "home",
+        }),
+        hidden: 0,
+        of: 4,
+      },
+    });
+  });
+
   it("settles on the same result when it runs again", () => {
     load("home-feed", { path: "home" });
 

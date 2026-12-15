@@ -147,6 +147,32 @@ describe("content script", () => {
     });
   });
 
+  it("tells the background how many switches are held back", async () => {
+    const sendMessage = vi
+      .spyOn(fakeBrowser.runtime, "sendMessage")
+      .mockResolvedValue(undefined);
+    await start();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({ held: 0, type: "sy-held" }),
+    );
+
+    const shelf = document.createElement("ytd-rich-section-renderer");
+    shelf.append(
+      Object.assign(document.createElement("input"), { name: "search_query" }),
+    );
+    document.body.append(shelf);
+    document.dispatchEvent(
+      Object.assign(new Event("animationstart"), { animationName: "sy-held" }),
+    );
+
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenLastCalledWith({
+        held: 1,
+        type: "sy-held",
+      }),
+    );
+  });
+
   it("redirects a shorts page to the watch page", async () => {
     const replace = vi.fn();
     vi.stubGlobal("location", { pathname: "/shorts/abc123", replace });

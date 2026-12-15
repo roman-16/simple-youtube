@@ -10,7 +10,14 @@ import {
   parseDuration,
   parsePercent,
 } from "./amounts";
-import { AmountField, BlockList, Group, Switch } from "./components";
+import {
+  AmountField,
+  BlockList,
+  type Caption,
+  Group,
+  Switch,
+} from "./components";
+import { issueLink, reportOf } from "./report";
 import type { Update } from "./useOptions";
 
 type Section = { enabled: boolean } & Record<string, unknown>;
@@ -57,15 +64,33 @@ const summary = (node: SectionNode, section: Section, device: Device) => {
   return `${on.length} of ${switches.length} on`;
 };
 
-const caption = (node: AnyNode, key: string, status: Status) => {
+const caption = (
+  node: AnyNode,
+  key: string,
+  { device, status }: Context,
+): Caption | undefined => {
   const count = status[key];
-  if (!count || count.hidden === 0) return undefined;
+  if (!count) return undefined;
+  if (count.held)
+    return {
+      link: {
+        href: issueLink(
+          reportOf(count.held, labelOf(node.label, device), device),
+        ),
+        label: "Report on GitHub",
+      },
+      text: "YouTube changed this part, so it stays visible.",
+      tone: "warning",
+    };
+  if (count.hidden === 0) return undefined;
   if (count.of !== undefined)
-    return `${count.hidden} of ${count.of} videos hidden on this page`;
+    return {
+      text: `${count.hidden} of ${count.of} videos hidden on this page`,
+    };
   if ((node.kind === "bool" || node.kind === "section") && node.single)
-    return "Hidden on this page";
+    return { text: "Hidden on this page" };
 
-  return `${count.hidden} hidden on this page`;
+  return { text: `${count.hidden} hidden on this page` };
 };
 
 const rows = (
@@ -88,7 +113,7 @@ const row = (
   context: Context,
   nested: boolean,
 ): React.ReactNode[] => {
-  const { device, status, update } = context;
+  const { device, update } = context;
   const id = path.join(".");
   const indent = nested ? "nested" : undefined;
   const label = labelOf(node.label, device);
@@ -124,7 +149,7 @@ const row = (
     return [
       <BlockList
         key={id}
-        caption={active ? caption(node, id, status) : undefined}
+        caption={active ? caption(node, id, context)?.text : undefined}
         disabled={!active}
         entries={value as string[]}
         label={label}
@@ -138,7 +163,7 @@ const row = (
     <li key={id} className={indent}>
       <Switch
         label={label}
-        caption={active && checked ? caption(node, id, status) : undefined}
+        caption={active && checked ? caption(node, id, context) : undefined}
         checked={checked}
         disabled={!active}
         onCheckedChange={(on) =>

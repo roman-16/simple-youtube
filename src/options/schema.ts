@@ -114,6 +114,29 @@ const endpoints = (links: string[]) => links.map(endpoint).join(", ");
 
 const HOME = endpoint('="/"');
 
+export const KEPT = {
+  bottomBar: { name: "the bottom bar", selector: "ytm-pivot-bar-renderer" },
+  channelTabs: { name: "the channel's tabs", selector: "yt-tab-group-shape" },
+  header: { name: "the header", selector: "ytm-mobile-topbar-renderer" },
+  home: { name: "the Home entry", selector: HOME },
+  logo: {
+    name: "the logo",
+    selector: "ytd-topbar-logo-renderer, ytm-home-logo",
+  },
+  pageArea: { name: "the page area", selector: "ytd-page-manager" },
+  player: {
+    name: "the player",
+    selector: "ytd-player#ytd-player, #player-container-id",
+  },
+  searchBox: { name: "the search box", selector: 'input[name="search_query"]' },
+} as const;
+
+export type Kept = keyof typeof KEPT;
+
+export const KEEP = Object.values(KEPT)
+  .map(({ selector }) => selector)
+  .join(", ");
+
 const HOME_SECTION = `ytd-guide-section-renderer:has(${HOME})`;
 
 const guideSection = (links: string[]) =>

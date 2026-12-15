@@ -1,6 +1,8 @@
 # Options
 
 - Selectors find YouTube's parts by tags, attributes and links, never by its words, which follow the page's language; a word stands only where nothing else tells the part apart, as for the Shorts entries.
+- Every hiding selector carries the guard against the kept parts in `KEPT`, so a YouTube change that widens a switch's target leaves the page as it is instead of hiding it. A part some switch means to hide never goes in that list, and kept parts are named without `:has()`, which CSS cannot nest.
+- In the browser only the guard raises an alarm, never a part found missing: a page still loading looks the same, and users must never see a false one. Parts gone missing are the monitor's to find.
 - YouTube serves two sidebars at once, separate sections and one section with collapsible groups, so every sidebar rule is checked against both fixtures and never hides the section that holds Home.
 - In the sidebar with sections, the whole Explore section goes once Remove Movies and Remove Music are both on, so its heading never stands over what is left of it.
 - The sidebar's Shorts entry is matched only as a direct entry of the section that holds Home, because a subscribed channel can be called Shorts too and channels always sit a level deeper.

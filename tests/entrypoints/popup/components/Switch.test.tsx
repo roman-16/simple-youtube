@@ -44,7 +44,7 @@ describe("Switch", () => {
     render(
       <Switch
         label="Remove posts"
-        caption="2 hidden on this page"
+        caption={{ text: "2 hidden on this page" }}
         checked
         onCheckedChange={vi.fn()}
       />,
@@ -55,6 +55,34 @@ describe("Switch", () => {
       document.getElementById(checkbox().getAttribute("aria-describedby") ?? "")
         ?.textContent,
     ).toBe("2 hidden on this page");
+  });
+
+  it("shows a caption in its tone, with its link", () => {
+    const onCheckedChange = vi.fn();
+    render(
+      <Switch
+        label="Remove posts"
+        caption={{
+          link: { href: "https://github.com/", label: "Report on GitHub" },
+          text: "YouTube changed this part, so it stays visible.",
+          tone: "warning",
+        }}
+        checked
+        onCheckedChange={onCheckedChange}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Report on GitHub" });
+
+    expect(link.closest("small")?.className).toBe("tone-warning");
+    expect(link.closest("small")?.textContent).toBe(
+      "YouTube changed this part, so it stays visible. Report on GitHub",
+    );
+    expect(link.getAttribute("href")).toBe("https://github.com/");
+
+    fireEvent.click(link);
+
+    expect(onCheckedChange).not.toHaveBeenCalled();
+    expect(checkbox().checked).toBe(true);
   });
 
   it("cannot be operated while disabled", () => {

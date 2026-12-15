@@ -47,7 +47,7 @@
 
 ## Features
 
-The popup shows the groups below as cards, in your browser's light or dark theme. A click on a group's name opens its switches, one group at a time, and under each switch it says what that switch hid on the page you have open, for example `2 hidden on this page` or, for short videos, `7 of 21 videos hidden on this page`. Each switch is listed with how it is set after installing, and your settings sync across your browser profile.
+The popup shows the groups below as cards, in your browser's light or dark theme. A click on a group's name opens its switches, one group at a time, and under each switch it says what that switch hid on the page you have open, for example `2 hidden on this page` or, for short videos, `7 of 21 videos hidden on this page`. When YouTube has changed a part so that hiding it would take more of the page with it, the switch leaves it visible and says so, with a link to report it on GitHub, and the toolbar icon shows `!`. Each switch is listed with how it is set after installing, and your settings sync across your browser profile.
 
 ### Home feed
 

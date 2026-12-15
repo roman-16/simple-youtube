@@ -66,6 +66,16 @@
   justify-content: space-between;
 }
 
+.list > li > .switch > .list-text {
+  white-space: normal;
+}
+
+.list > li > .switch > .list-text .button {
+  display: flex;
+  width: fit-content;
+  margin-block: 8px;
+}
+
 .list > li.nested {
   padding-left: 16px;
   border-top: 0;

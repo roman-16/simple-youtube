@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyFlags,
@@ -8,6 +9,8 @@ import {
 import { defaults } from "@/options/defaults";
 import { flagOf } from "@/options/features";
 import { type DeepPartial, deepMerge } from "@/options/merge";
+import { presets } from "@/options/presets";
+import { KEEP, type Page } from "@/options/schema";
 import type { Options } from "@/options/storage";
 import { fixture, hidden, load, targeted } from "../../page";
 
@@ -21,14 +24,23 @@ const flags = () =>
 
 describe("stylesheet", () => {
   it("keys every rule on a switch of its own", () => {
-    for (const rule of stylesheet().split("\n\n").slice(0, -1))
+    for (const rule of stylesheet().split("\n\n").slice(0, -3))
       expect(rule).toMatch(/^html\[data-sy-[a-z-]+\]/);
   });
 
   it("hides the videos a script marks", () => {
-    expect(stylesheet()).toContain(
-      ".sy-hide-video {\n  display: none !important;\n}",
-    );
+    load("videos");
+    const video = document.querySelector("ytd-rich-item-renderer");
+    video?.classList.add("sy-hide-video");
+
+    expect(hidden()).toEqual([video]);
+  });
+
+  it("keeps every hidden part clear of the kept parts", () => {
+    for (const rule of stylesheet().split("\n\n"))
+      if (rule.includes("display: none"))
+        for (const selector of rule.split(" {")[0]?.split(",\n") ?? [])
+          expect(selector.endsWith(`:not(${KEEP}, :has(${KEEP}))`)).toBe(true);
   });
 
   it("lands in the page once injected", () => {
@@ -552,14 +564,107 @@ describe("without switches", () => {
   });
 });
 
+describe("kept parts", () => {
+  const everything = deepMerge(
+    defaults,
+    presets.find(({ id }) => id === "all")?.options ?? {},
+  );
+
+  const PAGES: Page[] = [
+    "channel",
+    "home",
+    "other",
+    "search",
+    "subscriptions",
+    "watch",
+  ];
+
+  it("leaves a sidebar group that has come to hold Home", () => {
+    load("guide-groups", {
+      on: ["sidebarAndHeader.removeMoreFromYouTube"],
+      path: "home",
+    });
+    const home = document.querySelector(
+      'ytd-guide-entry-renderer:has(> a#endpoint[href="/"])',
+    );
+    const more = document.querySelector(
+      'ytd-guide-collapsible-section-entry-renderer:has(a[href^="https://music.youtube.com"]) #section-items',
+    );
+    if (home) more?.append(home);
+
+    expect(targeted()).toEqual([]);
+    expect(
+      measureHidden(options(), "home")[
+        "sidebarAndHeader.removeMoreFromYouTube"
+      ],
+    ).toEqual({
+      held: {
+        count: 1,
+        kept: ["home"],
+        page: "home",
+        structure: expect.stringContaining("href=/] ← the Home entry"),
+      },
+      hidden: 0,
+    });
+  });
+
+  it("leaves a button that has come to hold the search box", () => {
+    load("masthead", {
+      on: ["sidebarAndHeader.removeVoiceSearch"],
+      path: "home",
+    });
+    document.querySelector("#voice-search-button")?.append(
+      Object.assign(document.createElement("input"), {
+        name: "search_query",
+      }),
+    );
+
+    expect(targeted()).toEqual([]);
+  });
+
+  it("leaves a marked video that holds the player", () => {
+    load("videos");
+    const video = document.querySelector("ytd-rich-item-renderer");
+    video?.classList.add("sy-hide-video");
+    video?.append(
+      Object.assign(document.createElement("div"), {
+        id: "player-container-id",
+      }),
+    );
+
+    expect(hidden()).toEqual([]);
+  });
+
+  it("marks what it leaves, so the page can tell", () => {
+    expect(stylesheet()).toContain("animation: sy-held 1ms;");
+    expect(stylesheet()).toContain(
+      "@keyframes sy-held {\n  to {\n    --sy-held: 1;\n  }\n}",
+    );
+  });
+
+  it.each(
+    readdirSync("tests/fixtures").map((file) => file.replace(".html", "")),
+  )("holds nothing back in %s with every switch on", (name) => {
+    for (const page of PAGES) {
+      load(name, { path: page });
+
+      expect(
+        Object.values(measureHidden(everything, page)).filter(
+          (count) => count.held,
+        ),
+      ).toEqual([]);
+    }
+  });
+});
+
 describe("measureHidden", () => {
   it("counts what the switches that are on hide on this page", () => {
     load("home-feed", { path: "home" });
 
     expect(measureHidden(options(), "home")).toEqual({
-      "homeFeed.removeShelves": 2,
-      "homeFeed.removeTopicChips": 1,
-      "shorts.removeFromFeeds": 1,
+      "homeFeed.removeShelves": { hidden: 2 },
+      "homeFeed.removeTopicChips": { hidden: 1 },
+      "shorts.removeFromFeeds": { hidden: 1 },
     });
   });
 
@@ -584,7 +689,7 @@ describe("measureHidden", () => {
         }),
         "search",
       ),
-    ).toHaveProperty("shorts.removeFromFeeds", 1);
+    ).toHaveProperty("shorts.removeFromFeeds", { hidden: 1 });
   });
 
   it("counts nothing on a page the rules leave alone", () => {
@@ -607,6 +712,6 @@ describe("measureHidden", () => {
         options({ watchPage: { removeRecommendations: true } }),
         "watch",
       ),
-    ).toEqual({ "watchPage.removeRecommendations": 1 });
+    ).toEqual({ "watchPage.removeRecommendations": { hidden: 1 } });
   });
 });

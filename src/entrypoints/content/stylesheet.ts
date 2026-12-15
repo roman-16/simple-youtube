@@ -6,13 +6,25 @@ import {
   isOn,
   rulesOf,
 } from "@/options/features";
-import type { Page, Rule } from "@/options/schema";
+import { KEEP, type Page, type Rule } from "@/options/schema";
 import type { Options } from "@/options/storage";
+import type { Count, Status } from "@/status";
+import { heldOf } from "./outline";
 import { PAGE } from "./page";
 
 export const HIDDEN = "sy-hide-video";
 
+export const HELD = "sy-held";
+
 const HIDE = "display: none !important";
+
+const MARK = `animation: ${HELD} 1ms`;
+
+const HOLDING = `:is(${KEEP}, :has(${KEEP}))`;
+
+const guarded = (selector: string) => `${selector}:not(${KEEP}, :has(${KEEP}))`;
+
+const holding = (selector: string) => `${selector}${HOLDING}`;
 
 const hiding = features.flatMap((feature) =>
   rulesOf(feature.node).map((rule) => ({ feature, rule })),
@@ -46,16 +58,25 @@ const roots = (feature: Feature, rule: Rule): string[] => {
   ];
 };
 
+const block = (selectors: string[], declaration: string) =>
+  `${selectors.join(",\n")} {\n  ${declaration};\n}`;
+
 export const stylesheet = (): string =>
   [
-    ...hiding.map(({ feature, rule }) => {
+    ...hiding.flatMap(({ feature, rule }) => {
       const selectors = roots(feature, rule).flatMap((root) =>
         selectorsOf(rule).map((selector) => `${root} ${selector}`),
       );
+      if (rule.style) return [block(selectors, rule.style)];
 
-      return `${selectors.join(",\n")} {\n  ${rule.style ?? HIDE};\n}`;
+      return [
+        block(selectors.map(guarded), HIDE),
+        block(selectors.map(holding), MARK),
+      ];
     }),
-    `.${HIDDEN} {\n  ${HIDE};\n}`,
+    block([guarded(`.${HIDDEN}`)], HIDE),
+    block([holding(`.${HIDDEN}`)], MARK),
+    `@keyframes ${HELD} {\n  to {\n    --${HELD}: 1;\n  }\n}`,
   ].join("\n\n");
 
 export const injectStylesheet = () => {
@@ -80,30 +101,46 @@ const outermost = (elements: Set<Element>) =>
       ),
   );
 
-export const measureHidden = (
-  options: Options,
-  page: Page,
-): Record<string, number> => {
-  const counts: Record<string, number> = {};
+export type Parts = { held: Element[]; hidden: Element[] };
+
+const query = (selectors: string[]) =>
+  selectors.length > 0
+    ? new Set(document.querySelectorAll(selectors.join(", ")))
+    : new Set<Element>();
+
+export const findParts = (options: Options, page: Page): Map<string, Parts> => {
+  const parts = new Map<string, Parts>();
 
   for (const feature of features) {
+    if (!isOn(options, feature.path)) continue;
+
     const rules = rulesOf(feature.node).filter(
       (rule) =>
-        rule.counted !== false &&
+        rule.style === undefined &&
         (!rule.with || isOn(options, rule.with.split("."))) &&
         actsOn(options, feature, rule.pages, page),
     );
-    if (rules.length === 0 || !isOn(options, feature.path)) continue;
+    const counted = rules.filter((rule) => rule.counted !== false);
 
-    const found = new Set(
-      rules.flatMap((rule) => [
-        ...document.querySelectorAll(selectorsOf(rule).join(", ")),
-      ]),
-    );
-    const hidden = outermost(found).length;
+    const hidden = outermost(query(counted.flatMap(selectorsOf).map(guarded)));
+    const held = outermost(query(rules.flatMap(selectorsOf).map(holding)));
 
-    if (hidden > 0) counts[feature.key] = hidden;
+    if (hidden.length > 0 || held.length > 0)
+      parts.set(feature.key, { held, hidden });
   }
 
-  return counts;
+  return parts;
 };
+
+const countOf = ({ held, hidden }: Parts, page: Page): Count =>
+  held.length > 0
+    ? { held: heldOf(held, page), hidden: hidden.length }
+    : { hidden: hidden.length };
+
+export const measureHidden = (options: Options, page: Page): Status =>
+  Object.fromEntries(
+    [...findParts(options, page)].map(([key, parts]) => [
+      key,
+      countOf(parts, page),
+    ]),
+  );

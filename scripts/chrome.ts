@@ -25,7 +25,8 @@ const binary = (): string => {
   );
 };
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export const wait = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 const port = async (
   profile: string,
@@ -62,6 +63,22 @@ export type Session = {
   evaluate: <T>(expression: string) => Promise<T>;
 };
 
+export const until = async (
+  page: Session,
+  condition: string,
+  tries = 50,
+): Promise<boolean> => {
+  for (let tried = 0; tried < tries; tried++) {
+    const met = await page
+      .evaluate<boolean>(`Boolean(${condition})`)
+      .catch(() => false);
+    if (met) return true;
+    await wait(100);
+  }
+
+  return false;
+};
+
 export type Chrome = {
   close: () => void;
   extension: (path: string) => Promise<string>;
@@ -69,7 +86,7 @@ export type Chrome = {
 };
 
 export const launch = async (): Promise<Chrome> => {
-  const profile = mkdtempSync(join(tmpdir(), "simple-youtube-store-"));
+  const profile = mkdtempSync(join(tmpdir(), "simple-youtube-chrome-"));
   const browser: ChildProcess = spawn(
     binary(),
     [

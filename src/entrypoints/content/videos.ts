@@ -2,9 +2,10 @@ import { actsOn, featureAt, isOn } from "@/options/features";
 import { FILTERED, type Page } from "@/options/schema";
 import type { Options } from "@/options/storage";
 import type { Count } from "@/status";
+import { heldOf, holdsKept } from "./outline";
 import { HIDDEN } from "./stylesheet";
 
-type Video = {
+export type Video = {
   channels: string[];
   container: Element;
   length: number | null;
@@ -94,7 +95,7 @@ const channels = (item: Element): string[] => {
   ].filter(Boolean);
 };
 
-const read = (): Video[] =>
+export const readVideos = (): Video[] =>
   [...document.querySelectorAll(VIDEO)]
     .filter((item) => !item.parentElement?.closest(VIDEO))
     .map((item) => ({
@@ -170,7 +171,7 @@ const filters: Filter[] = [
 ];
 
 const judge = (options: Options, page: Page) => {
-  const videos = read();
+  const videos = readVideos();
   const active = filters.filter((filter) => filter.applies(options, page));
   const hidden = new Set<Element>();
   const counts: Record<string, Count> = {};
@@ -181,12 +182,13 @@ const judge = (options: Options, page: Page) => {
 
     if (caught.length === 0) continue;
 
-    counts[filter.key] = filter.measured
-      ? {
-          hidden: caught.length,
-          of: videos.filter(filter.measured).length,
-        }
-      : { hidden: caught.length };
+    const held = caught.map((video) => video.container).filter(holdsKept);
+
+    counts[filter.key] = {
+      hidden: caught.length - held.length,
+      ...(held.length > 0 && { held: heldOf(held, page) }),
+      ...(filter.measured && { of: videos.filter(filter.measured).length }),
+    };
   }
 
   return { counts, hidden };

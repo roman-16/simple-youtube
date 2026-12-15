@@ -1,8 +1,14 @@
 import { useId } from "react";
 
+export type Caption = {
+  link?: { href: string; label: string };
+  text: string;
+  tone?: "warning";
+};
+
 type SwitchProps = {
   "aria-label"?: string;
-  caption?: string;
+  caption?: Caption;
   checked: boolean;
   disabled?: boolean;
   label?: string;
@@ -34,7 +40,25 @@ export const Switch = ({
         (caption ? (
           <span className="switch-label list-text">
             <span>{label}</span>
-            <small id={captionId}>{caption}</small>
+            <small
+              id={captionId}
+              className={caption.tone && `tone-${caption.tone}`}
+            >
+              {caption.text}
+              {caption.link && (
+                <>
+                  {" "}
+                  <a
+                    className="button small"
+                    href={caption.link.href}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {caption.link.label}
+                  </a>
+                </>
+              )}
+            </small>
           </span>
         ) : (
           <span className="switch-label">{label}</span>

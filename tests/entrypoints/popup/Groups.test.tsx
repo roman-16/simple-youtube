@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { fakeBrowser } from "wxt/testing/fake-browser";
 import { Groups } from "@/entrypoints/popup/Groups";
 import { defaults } from "@/options/defaults";
 import type { Device } from "@/options/features";
 import { type DeepPartial, deepMerge } from "@/options/merge";
 import type { Options } from "@/options/storage";
-import type { Status } from "@/status";
+import type { Held, Status } from "@/status";
 
 const mount = (
   patch: DeepPartial<Options> = {},
@@ -171,6 +172,44 @@ describe("Groups", () => {
       open("Blocked");
 
       expect(screen.getByText("3 hidden on this page")).toBeDefined();
+    });
+
+    it("says when YouTube changed a switch's part, with a way to report it", () => {
+      vi.spyOn(fakeBrowser.runtime, "getManifest").mockReturnValue({
+        manifest_version: 3,
+        name: "Simple YouTube",
+        version: "3.6.0",
+      });
+      const held: Held = {
+        count: 1,
+        kept: ["home"],
+        page: "home",
+        structure: "ytd-guide-section-renderer",
+      };
+      mount(
+        {},
+        {
+          status: {
+            "homeFeed.removePosts": { held, hidden: 2 },
+            "homeFeed.removeTopicChips": { held, hidden: 0 },
+          },
+        },
+      );
+      open("Home feed");
+
+      const reports = screen.getAllByRole("link", { name: "Report on GitHub" });
+      expect(reports).toHaveLength(2);
+      for (const report of reports)
+        expect(report.closest("small")?.className).toBe("tone-warning");
+      expect(screen.queryByText("2 hidden on this page")).toBeNull();
+
+      const [report] = reports;
+      const link = new URL(report?.getAttribute("href") ?? "");
+      expect(link.searchParams.get("title")).toBe(
+        "Remove posts stays visible on the home page",
+      );
+      expect(link.searchParams.get("version")).toBe("3.6.0");
+      expect(report?.getAttribute("target")).toBe("_blank");
     });
 
     it("says nothing for a switch that is off", () => {

@@ -1,12 +1,23 @@
 import { defineContentScript } from "#imports";
 import { effective, pauseStorage } from "@/options/pause";
+import type { Page } from "@/options/schema";
 import { type Options, optionsStorage } from "@/options/storage";
-import { provideStatus } from "@/status";
+import { heldSwitches, provideStatus, reportHeld, type Status } from "@/status";
 import { setupNavigation } from "./navigation";
 import { DomObserver } from "./observer";
 import { currentPage } from "./page";
-import { applyFlags, injectStylesheet, measureHidden } from "./stylesheet";
+import {
+  applyFlags,
+  HELD,
+  injectStylesheet,
+  measureHidden,
+} from "./stylesheet";
 import { filtersVideos, hideVideos, measureVideos } from "./videos";
+
+const measure = (options: Options, page: Page): Status => ({
+  ...measureHidden(options, page),
+  ...measureVideos(options, page),
+});
 
 export default defineContentScript({
   matches: ["*://*.youtube.com/*"],
@@ -16,11 +27,22 @@ export default defineContentScript({
     let stored: Options | undefined;
     let pausedUntil: number | undefined;
     let resume: ReturnType<typeof setTimeout> | undefined;
+    let reported: number | undefined;
+    let recount = false;
 
     injectStylesheet();
 
     const observer = new DomObserver();
     const options = () => stored && effective(stored, pausedUntil);
+
+    const report = () => {
+      const current = options();
+      const held = current ? heldSwitches(measure(current, currentPage())) : 0;
+      if (held === reported) return;
+
+      reported = held;
+      reportHeld(held);
+    };
 
     const apply = () => {
       const current = options();
@@ -37,25 +59,25 @@ export default defineContentScript({
       clearTimeout(resume);
       if (pausedUntil !== undefined && pausedUntil > Date.now())
         resume = setTimeout(apply, pausedUntil - Date.now());
+
+      report();
     };
 
     const navigation = setupNavigation(options, apply);
 
-    provideStatus((asked) => {
-      const page = currentPage();
-
-      return {
-        ...Object.fromEntries(
-          Object.entries(measureHidden(asked, page)).map(([key, hidden]) => [
-            key,
-            { hidden },
-          ]),
-        ),
-        ...measureVideos(asked, page),
-      };
-    });
+    provideStatus((asked) => measure(asked, currentPage()));
 
     document.addEventListener("visibilitychange", apply);
+
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName !== HELD || recount) return;
+
+      recount = true;
+      requestAnimationFrame(() => {
+        recount = false;
+        report();
+      });
+    });
 
     Promise.all([optionsStorage.getAll(), pauseStorage.get()]).then(
       ([options, until]) => {

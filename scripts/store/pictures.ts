@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defaults } from "../../src/options/defaults";
 import { deepMerge } from "../../src/options/merge";
-import type { Chrome, Session } from "./chrome";
+import { type Chrome, type Session, until, wait } from "../chrome";
 import type { Shot } from "./listing";
 
 export type Scheme = "dark" | "light";
@@ -24,24 +24,6 @@ const ENLARGED = 1.5;
 const GAP = 4;
 
 const base64 = (path: string) => readFileSync(path).toString("base64");
-
-export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-export const until = async (
-  page: Session,
-  condition: string,
-  tries = 50,
-): Promise<boolean> => {
-  for (let tried = 0; tried < tries; tried++) {
-    const met = await page
-      .evaluate<boolean>(`Boolean(${condition})`)
-      .catch(() => false);
-    if (met) return true;
-    await wait(100);
-  }
-
-  return false;
-};
 
 const expect = async (page: Session, condition: string) => {
   if (!(await until(page, condition)))

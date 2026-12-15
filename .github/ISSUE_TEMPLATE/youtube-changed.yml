@@ -1,0 +1,40 @@
+name: YouTube changed a part
+description: A switch in the popup says "YouTube changed this part, so it stays visible".
+body:
+  - type: input
+    id: switch
+    attributes:
+      label: Switch
+      placeholder: Remove More from YouTube
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      placeholder: Home page, desktop
+  - type: input
+    id: part
+    attributes:
+      label: Would have hidden
+      placeholder: the Home entry
+  - type: input
+    id: version
+    attributes:
+      label: Simple YouTube
+      placeholder: "3.6.0"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: Chrome 143
+  - type: textarea
+    id: structure
+    attributes:
+      label: Page structure
+      description: The part's tags, ids, classes and YouTube's own links, without any text. Report on GitHub in the popup fills it in.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
