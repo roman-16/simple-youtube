@@ -79,10 +79,12 @@ const verdict = (results: Result[]) => {
   return `${total} ${total === 1 ? "finding" : "findings"}.`;
 };
 
-export const report = (results: Result[]) =>
-  [
+export const report = (results: Result[]) => {
+  const column = Math.max(...results.map(({ visit }) => visit.name.length)) + 2;
+
+  return [
     ...results.flatMap(({ findings, visit }) => {
-      const where = `${visit.name.padEnd(12)}${visit.device.padEnd(9)}`;
+      const where = `${visit.name.padEnd(column)}${visit.device.padEnd(9)}`;
 
       return findings.length === 0
         ? [`${where}passes`]
@@ -91,6 +93,7 @@ export const report = (results: Result[]) =>
     "",
     verdict(results),
   ].join("\n");
+};
 
 const capitalized = (text: string) =>
   `${text.charAt(0).toUpperCase()}${text.slice(1)}`;

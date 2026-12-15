@@ -153,8 +153,8 @@ describe("report", () => {
   it("lists every page and what it found", () => {
     expect(report(results)).toBe(
       [
-        "Home        desktop  passes",
-        "Search      desktop  Video lengths: read for 0 of 20 videos",
+        "Home    desktop  passes",
+        "Search  desktop  Video lengths: read for 0 of 20 videos",
         "",
         "1 finding.",
       ].join("\n"),
@@ -163,7 +163,7 @@ describe("report", () => {
 
   it("says when everything passes", () => {
     expect(report(results.slice(0, 1))).toBe(
-      ["Home        desktop  passes", "", "Everything passes."].join("\n"),
+      ["Home  desktop  passes", "", "Everything passes."].join("\n"),
     );
   });
 

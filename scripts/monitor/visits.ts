@@ -10,6 +10,7 @@ export type Visit = {
   readings: Reading[];
   switches: string[];
   url: string;
+  width?: number;
 };
 
 const SITES: Record<Device, string> = {
@@ -20,6 +21,8 @@ const SITES: Record<Device, string> = {
 const CHANNEL = "@MrBeast";
 
 const SEARCH = "results?search_query=blender";
+
+const SIDEBAR_COLLAPSED = 1024;
 
 const WATCH = "watch?v=aqz-KE-bpKQ";
 
@@ -36,6 +39,15 @@ export const VISITS: Visit[] = [
       "sidebarAndHeader.removeVoiceSearch",
     ],
     url: SITES.desktop,
+  },
+  {
+    device: "desktop",
+    kept: ["home", "logo", "pageArea", "searchBox"],
+    name: "Home, collapsed sidebar",
+    readings: [],
+    switches: ["shorts.removeFromSidebar"],
+    url: SITES.desktop,
+    width: SIDEBAR_COLLAPSED,
   },
   {
     device: "desktop",

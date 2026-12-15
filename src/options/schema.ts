@@ -148,6 +148,9 @@ const guideGroup = (links: string[]) =>
 const guideEntry = (anchor: string, within = "ytd-guide-section-renderer") =>
   `${within} > #items > ytd-guide-entry-renderer:has(> ${anchor})`;
 
+const miniGuideEntry = (anchor: string) =>
+  `ytd-mini-guide-entry-renderer:has(> ${anchor})`;
+
 const MOVIES = '^="/feed/storefront"';
 
 const MUSIC = '="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"';
@@ -405,7 +408,7 @@ export const schema = section("Enabled", true, {
           {
             desktop: [
               guideEntry('a#endpoint[title="Shorts"]', HOME_SECTION),
-              'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])',
+              miniGuideEntry(endpoint('^="/shorts"')),
             ],
             phone: ["ytm-pivot-bar-item-renderer:has(.pivot-shorts)"],
           },
@@ -416,12 +419,24 @@ export const schema = section("Enabled", true, {
   }),
   sidebarAndHeader: section("Sidebar and header", true, {
     removeMovies: bool("Remove Movies", true, {
-      hides: [{ desktop: [guideEntry(endpoint(MOVIES))] }],
+      hides: [
+        {
+          desktop: [
+            guideEntry(endpoint(MOVIES)),
+            miniGuideEntry(endpoint(MOVIES)),
+          ],
+        },
+      ],
       single: true,
     }),
     removeMusic: bool("Remove Music", true, {
       hides: [
-        { desktop: [guideEntry(endpoint(MUSIC))] },
+        {
+          desktop: [
+            guideEntry(endpoint(MUSIC)),
+            miniGuideEntry(endpoint(MUSIC)),
+          ],
+        },
         {
           desktop: [guideSection(EXPLORE)],
           with: "sidebarAndHeader.removeMovies",
@@ -435,6 +450,7 @@ export const schema = section("Enabled", true, {
           desktop: [
             guideSection(MORE_FROM_YOUTUBE),
             guideGroup(MORE_FROM_YOUTUBE),
+            miniGuideEntry(endpoint('$="#"')),
           ],
         },
       ],

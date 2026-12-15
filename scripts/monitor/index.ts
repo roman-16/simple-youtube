@@ -75,7 +75,7 @@ const check = async (
   visit: Visit,
   probe: string,
 ): Promise<Result> => {
-  const page = await browse(chrome, visit.device);
+  const page = await browse(chrome, visit.device, visit.width);
 
   try {
     await arrive(page, visit.url);

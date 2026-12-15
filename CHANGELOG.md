@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Adding a version section here is what publishes a release, so this file is the one place a version is decided: see [Releasing](CONTRIBUTING.md#releasing). Versions that shipped before this file existed are on the [releases page](https://github.com/roman-16/simple-youtube/releases).
 
+## [3.8.0] - 2026-12-15
+
+### Fixed
+
+- **Remove Movies**, **Remove Music** and **Remove More from YouTube** hide their entries in the collapsed sidebar too.
+
 ## [3.7.0] - 2026-12-15
 
 ### Highlights

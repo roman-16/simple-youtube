@@ -429,11 +429,18 @@ describe("shorts", () => {
     },
   );
 
-  it("removes the entry from the mini guide and the bottom bar", () => {
-    load("mini-guide", { on: ["shorts.removeFromSidebar"], path: "home" });
-    expect(targeted()).toEqual(['ytd-mini-guide-entry-renderer "Shorts"']);
+  it.each(["mini-guide-labels", "mini-guide-rail"])(
+    "removes the entry from the %s collapsed sidebar",
+    (name) => {
+      load(name, { on: ["shorts.removeFromSidebar"], path: "home" });
 
+      expect(targeted()).toEqual(['ytd-mini-guide-entry-renderer "Shorts"']);
+    },
+  );
+
+  it("removes the entry from the bottom bar", () => {
     load("phone-home", { on: ["shorts.removeFromSidebar"], path: "home" });
+
     expect(targeted()).toEqual(['ytm-pivot-bar-item-renderer "Shorts"']);
   });
 
@@ -491,6 +498,21 @@ describe("sidebar and header", () => {
       ["sidebarAndHeader.removeMoreFromYouTube"],
       ['ytd-guide-section-renderer "More from YouTube YouTub"'],
     ],
+    [
+      "mini-guide-rail",
+      ["sidebarAndHeader.removeMovies"],
+      ['ytd-mini-guide-entry-renderer "Movies"'],
+    ],
+    [
+      "mini-guide-rail",
+      ["sidebarAndHeader.removeMusic"],
+      ['ytd-mini-guide-entry-renderer "Music"'],
+    ],
+    [
+      "mini-guide-rail",
+      ["sidebarAndHeader.removeMoreFromYouTube"],
+      ['ytd-mini-guide-entry-renderer "More"'],
+    ],
   ])("in the %s sidebar, %j removes its part", (name, on, parts) => {
     load(name, { on, path: "home" });
 
@@ -516,6 +538,7 @@ describe("sidebar and header", () => {
       ],
     ],
     ["guide-sections", ["Home", "Subscriptions", "Channel One", "Shorts"]],
+    ["mini-guide-rail", ["Home", "You", "Subscriptions"]],
   ])("leaves the viewer's own entries in the %s sidebar", (name, kept) => {
     load(name, {
       on: [
@@ -531,7 +554,11 @@ describe("sidebar and header", () => {
     expect(
       [...document.querySelectorAll("a#endpoint")]
         .filter((endpoint) => !removed.some((part) => part.contains(endpoint)))
-        .map((endpoint) => endpoint.getAttribute("title")),
+        .map(
+          (endpoint) =>
+            endpoint.getAttribute("title") ??
+            endpoint.getAttribute("aria-label"),
+        ),
     ).toEqual(kept);
   });
 

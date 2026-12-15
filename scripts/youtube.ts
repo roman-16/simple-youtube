@@ -2,7 +2,14 @@ import { type Chrome, type Session, until } from "./chrome";
 
 export type Device = "desktop" | "phone";
 
-const SCREENS: Record<Device, Record<string, unknown>> = {
+type Screen = {
+  deviceScaleFactor: number;
+  height: number;
+  mobile: boolean;
+  width: number;
+};
+
+const SCREENS: Record<Device, Screen> = {
   desktop: { deviceScaleFactor: 1, height: 1200, mobile: false, width: 1440 },
   phone: { deviceScaleFactor: 2, height: 915, mobile: true, width: 412 },
 };
@@ -31,7 +38,11 @@ export const welcome = async (page: Session) => {
     });
 };
 
-export const browse = async (chrome: Chrome, device: Device = "desktop") => {
+export const browse = async (
+  chrome: Chrome,
+  device: Device = "desktop",
+  width = SCREENS[device].width,
+) => {
   const page = await chrome.page("about:blank");
   const agent = await page.evaluate<string>("navigator.userAgent");
   await page.call("Network.enable");
@@ -40,7 +51,10 @@ export const browse = async (chrome: Chrome, device: Device = "desktop") => {
     userAgent: identity(agent, device),
   });
   await welcome(page);
-  await page.call("Emulation.setDeviceMetricsOverride", SCREENS[device]);
+  await page.call("Emulation.setDeviceMetricsOverride", {
+    ...SCREENS[device],
+    width,
+  });
   await page.call("Emulation.setTouchEmulationEnabled", {
     enabled: device === "phone",
   });
