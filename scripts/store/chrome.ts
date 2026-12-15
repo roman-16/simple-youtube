@@ -77,6 +77,7 @@ export const launch = async (): Promise<Chrome> => {
       "--enable-unsafe-extension-debugging",
       "--force-color-profile=srgb",
       "--hide-scrollbars",
+      "--mute-audio",
       "--no-default-browser-check",
       "--no-first-run",
       "--no-sandbox",

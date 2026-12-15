@@ -350,6 +350,7 @@ export const schema = section("Enabled", true, {
               "ytd-rich-item-renderer:has(ytm-shorts-lockup-view-model)",
               "ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts])",
               "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)",
+              "ytd-reel-shelf-renderer:has(ytm-shorts-lockup-view-model)",
             ],
             pages: ["home", "other", "watch"],
             phone: [

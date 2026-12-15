@@ -373,6 +373,14 @@ describe("shorts", () => {
     expect(targeted()).toEqual([SHORTS_SHELF]);
   });
 
+  it("removes the row in a watch page's recommendations, not the videos", () => {
+    load("watch-shorts", { on: ["shorts.removeFromFeeds"], path: "watch" });
+
+    expect(hidden().map((element) => element.tagName.toLowerCase())).toEqual([
+      "ytd-reel-shelf-renderer",
+    ]);
+  });
+
   it("leaves channel pages and subscriptions alone", () => {
     load("home-feed", { on: ["shorts.removeFromFeeds"], path: "channel" });
     expect(targeted()).toEqual([]);

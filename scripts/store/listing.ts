@@ -51,15 +51,18 @@ export const SHOTS: Shot[] = [
 
 export const screenshotFile = (index: number) => `screenshot-${index + 1}.png`;
 
-const TITLE = /^#\s.*$/m;
+const HTML = /^ {0,3}</;
 
 export const excerpt = (readme: string): string => {
-  const start = readme.search(TITLE);
   const end = readme.indexOf("\n## Installation");
-  if (start < 0 || end < 0)
-    throw new Error("The README lacks its title or its Installation section");
+  if (end < 0) throw new Error("The README lacks its Installation section");
 
-  return readme.slice(start, end).replace(TITLE, "").trim();
+  return readme
+    .slice(0, end)
+    .split(/\n\s*\n/)
+    .filter((block) => block.trim() && !HTML.test(block))
+    .join("\n\n")
+    .trim();
 };
 
 const HEADING = /^#{2,6}\s+(.*)$/;

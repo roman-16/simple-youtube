@@ -8,15 +8,24 @@ import {
   toPlainText,
 } from "../../../scripts/store/listing";
 
-const README = `# Simple YouTube
+const README = `<div align="center">
+<h1>Simple YouTube</h1>
+<p>A lightweight extension.</p>
+</div>
 
-A lightweight extension.
+<picture>
+<img alt="Before and after" src="before-after.png">
+</picture>
 
 ## Features
 
 - **Home feed**
   - **Remove posts**: hide posts. (on)
 - **Short videos**: up to \`1:00\`.
+
+<table>
+<tr><td><img alt="The popup" src="popup.png"></td></tr>
+</table>
 
 ### Pause
 
@@ -28,10 +37,8 @@ Pause it.
 `;
 
 describe("excerpt", () => {
-  it("takes the opening and the features, not the title or what follows", () => {
-    expect(excerpt(README)).toBe(`A lightweight extension.
-
-## Features
+  it("takes what comes before Installation, without its HTML", () => {
+    expect(excerpt(README)).toBe(`## Features
 
 - **Home feed**
   - **Remove posts**: hide posts. (on)
@@ -42,23 +49,23 @@ describe("excerpt", () => {
 Pause it.`);
   });
 
-  it("fails loudly on a README without its sections", () => {
+  it("fails loudly on a README without its Installation section", () => {
     expect(() => excerpt("Nothing here")).toThrow("Installation");
   });
 
   it("reads the project's own README", () => {
     const text = excerpt(readFileSync("README.md", "utf8"));
 
+    expect(text).toContain("## Highlights");
     expect(text).toContain("## Features");
-    expect(text).not.toContain("## Development");
+    expect(text).not.toMatch(/^\s*</m);
+    expect(text).not.toContain("## Contributing");
   });
 });
 
 describe("toAmo", () => {
   it("writes headings in bold and nests lists the way AMO's Markdown reads them", () => {
-    expect(toAmo(excerpt(README))).toBe(`A lightweight extension.
-
-**Features**
+    expect(toAmo(excerpt(README))).toBe(`**Features**
 
 - **Home feed**
     - **Remove posts**: hide posts. (on)
@@ -72,9 +79,7 @@ Pause it.`);
 
 describe("toPlainText", () => {
   it("drops the markup and draws the lists with bullets", () => {
-    expect(toPlainText(excerpt(README))).toBe(`A lightweight extension.
-
-Features
+    expect(toPlainText(excerpt(README))).toBe(`Features
 
 • Home feed
     ◦ Remove posts: hide posts. (on)

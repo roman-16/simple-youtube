@@ -8,6 +8,7 @@
     "dev": "wxt",
     "notes": "bun scripts/changelog.ts && bun scripts/changelog.ts --notes",
     "postinstall": "wxt prepare",
+    "readme": "wxt build && bun scripts/store/readme.ts",
     "store": "wxt build && bun scripts/store/build.ts",
     "store:publish": "bun scripts/store/publish.ts",
     "test": "bun --bun vitest run",
