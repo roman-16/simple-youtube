@@ -101,14 +101,14 @@ const outermost = (elements: Set<Element>) =>
       ),
   );
 
-export type Parts = { held: Element[]; hidden: Element[] };
+type Parts = { held: Element[]; hidden: Element[] };
 
 const query = (selectors: string[]) =>
   selectors.length > 0
     ? new Set(document.querySelectorAll(selectors.join(", ")))
     : new Set<Element>();
 
-export const findParts = (options: Options, page: Page): Map<string, Parts> => {
+const findParts = (options: Options, page: Page): Map<string, Parts> => {
   const parts = new Map<string, Parts>();
 
   for (const feature of features) {

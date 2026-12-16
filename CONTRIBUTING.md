@@ -16,7 +16,6 @@ bun run typecheck  # type-check
 bunx biome check . # format and lint checks
 bun run store      # store listing: descriptions and screenshots into .output/store/
 bun run readme     # the README's pictures into .github/assets/
-bun run monitor    # live YouTube checked against the extension
 bun run notes      # the version and the release notes CHANGELOG.md would publish
 ```
 
@@ -27,22 +26,6 @@ Everything the extension hides is matched against YouTube's rendered markup, whi
 Each feature's selectors live beside its switch in `src/options/schema.ts`; the content script builds its stylesheet from them, and the popup's counts query the same selectors.
 
 No switch ever hides one of the kept parts listed beside the switches, such as the sidebar's Home entry, the search box or the player, or anything that contains one. When YouTube changes a page so that a switch's target would take a kept part with it, the switch leaves that part alone: the popup says `YouTube changed this part, so it stays visible.` under it and the toolbar icon shows `!` on that tab. Its **Report on GitHub** link opens a **YouTube changed a part** issue filled in with the switch, the page, the versions and the part's structure: its tags, ids, classes, marker attributes and YouTube's own links, without any text.
-
-### The monitor
-
-`bun run monitor` builds the extension, loads it in Chrome signed out with every switch on except Open Subscriptions instead, and visits YouTube's home page, a watch page, a search and a channel, each on the desktop and on the phone site. On each page it checks that the kept parts are there, that each switch finds and hides what is always there for a signed-out visitor, that the video lengths, titles and channel names it needs are read, and that no switch is held back. It prints one line per page and exits with 1 on any finding:
-
-```console
-$ bun run monitor
-Home        desktop  passes
-Watch page  desktop  passes
-Search      desktop  Video titles: read for 0 of 20 videos
-…
-
-1 finding.
-```
-
-The Monitor workflow runs it every morning at 05:00 UTC and can be started by hand. A finding fails the run, GitHub emails the failure, and the run's page lists the findings. A finding means YouTube moved something the extension relies on: save the page, update its fixture and the selectors as above. A page it couldn't load says why, such as YouTube asking to sign in. GitHub pauses the schedule after 60 days without activity in the repository; resume it under Actions or with `gh workflow enable monitor.yml`.
 
 ## Releasing
 

@@ -6,7 +6,6 @@
   "scripts": {
     "build": "wxt build && wxt build -b firefox",
     "dev": "wxt",
-    "monitor": "wxt build && bun scripts/monitor/index.ts",
     "notes": "bun scripts/changelog.ts && bun scripts/changelog.ts --notes",
     "postinstall": "wxt prepare",
     "readme": "wxt build && bun scripts/store/readme.ts",

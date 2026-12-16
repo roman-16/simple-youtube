@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { launch } from "../chrome";
+import { launch } from "./chrome";
 import {
   excerpt,
   OUTPUT,

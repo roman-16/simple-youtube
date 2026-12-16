@@ -5,7 +5,7 @@ import type { Count } from "@/status";
 import { heldOf, holdsKept } from "./outline";
 import { HIDDEN } from "./stylesheet";
 
-export type Video = {
+type Video = {
   channels: string[];
   container: Element;
   length: number | null;
@@ -95,7 +95,7 @@ const channels = (item: Element): string[] => {
   ].filter(Boolean);
 };
 
-export const readVideos = (): Video[] =>
+const readVideos = (): Video[] =>
   [...document.querySelectorAll(VIDEO)]
     .filter((item) => !item.parentElement?.closest(VIDEO))
     .map((item) => ({

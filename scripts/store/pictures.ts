@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defaults } from "../../src/options/defaults";
 import { deepMerge } from "../../src/options/merge";
-import { type Chrome, type Session, until, wait } from "../chrome";
+import { type Chrome, type Session, until, wait } from "./chrome";
 import type { Shot } from "./listing";
 
 export type Scheme = "dark" | "light";

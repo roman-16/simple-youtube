@@ -5,8 +5,7 @@ import { defaults } from "../../src/options/defaults";
 import { type DeepPartial, deepMerge } from "../../src/options/merge";
 import { presets } from "../../src/options/presets";
 import type { Options } from "../../src/options/types";
-import { type Chrome, launch, type Session, until, wait } from "../chrome";
-import { arrive, browse, welcome } from "../youtube";
+import { type Chrome, launch, type Session, until, wait } from "./chrome";
 import { SHOTS } from "./listing";
 import {
   type Canvas,
@@ -32,6 +31,8 @@ const FILMS = ["aqz-KE-bpKQ", "eRsGyueVLvQ", "WhWc3b3KhnY"];
 const VIEWING = 25_000;
 
 const MOMENT = 160;
+
+const VIEWPORT: Canvas = { height: 1200, width: 1440 };
 
 const PAIR: Canvas = { height: 560, width: 1280 };
 
@@ -127,15 +128,48 @@ const play = (page: Session, ms: number) =>
     userGesture: true,
   });
 
+const welcome = async (page: Session) => {
+  for (const [name, value] of [
+    ["PREF", "hl=en"],
+    ["SOCS", "CAI"],
+  ])
+    await page.call("Network.setCookie", {
+      domain: ".youtube.com",
+      name,
+      path: "/",
+      secure: true,
+      value,
+    });
+};
+
 const openPage = async (chrome: Chrome, colors: Scheme) => {
-  const page = await browse(chrome);
+  const page = await chrome.page("about:blank");
+  const agent = await page.evaluate<string>("navigator.userAgent");
+  await page.call("Network.enable");
+  await page.call("Network.setUserAgentOverride", {
+    acceptLanguage: "en-US",
+    userAgent: agent.replace("HeadlessChrome", "Chrome"),
+  });
+  await welcome(page);
+  await page.call("Emulation.setDeviceMetricsOverride", {
+    deviceScaleFactor: 1,
+    height: VIEWPORT.height,
+    mobile: false,
+    width: VIEWPORT.width,
+  });
   await scheme(page, colors);
+  await page.call("Page.enable");
 
   return page;
 };
 
 const visit = async (page: Session, url: string) => {
-  await arrive(page, url);
+  await page.call("Page.navigate", { url });
+  if (!(await until(page, "document.querySelector('ytd-app')", MINUTE))) {
+    if (await page.evaluate<boolean>("location.host.startsWith('consent.')"))
+      throw new Error("YouTube showed its cookie consent page");
+    throw new Error(`YouTube showed nothing at ${url}`);
+  }
   if (
     await page.evaluate<boolean>(
       visible("yt-playability-error-supported-renderers"),
